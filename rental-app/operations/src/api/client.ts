@@ -753,6 +753,10 @@ export interface GoldSummary {
   loanGain: number;
   saveGain: number;
 }
+export const orderApi = {
+  save: (table: string, ids: number[]) => invoke("order:save", { table, ids }),
+};
+
 export const goldApi = {
   summary: (): Promise<GoldSummary> => invoke("gold:summary"),
   add: (g: { kind: "loan" | "save"; direction: string; ref_id?: number; party?: string; date: string; grams: number; price: number; karat?: string; note?: string; method?: string | null }) => invoke("gold:add", g),

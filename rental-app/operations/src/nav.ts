@@ -40,7 +40,7 @@ export const navItems: NavItem[] = [
   { id: "obligations", label: "الالتزامات والمستحقات", icon: "calendar", group: "المتابعة" },
   { id: "certificates", label: "شهادات المعايرة والضمان", icon: "reports" },
   { id: "suppliers", label: "الموردين", icon: "suppliers" },
-  { id: "outgoingIncoming", label: "الصادر والوارد", icon: "flow" },
+  { id: "outgoingIncoming", label: "الصادر والإيراد", icon: "flow" },
   { id: "reports", label: "التقارير", icon: "reports" },
   { id: "activity", label: "سجل التعديلات", icon: "history" },
   { id: "hassan", label: "صاحب الكوميشن", icon: "hassan", group: "الحسابات" },

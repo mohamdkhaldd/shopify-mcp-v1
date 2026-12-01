@@ -7,7 +7,7 @@ module.exports = function register(db, ipcMain, shared) {
   // --- Reports: pulls the headline numbers from every module together for
   // one month, so there's a single printable summary. ---
   ipcMain.handle("reports:monthly", (_e, { month }) => {
-    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY name").all();
+    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all();
     let totalIncome = 0;
     let totalExpense = 0;
     const equipmentRows = equipmentList.map((eq) => {

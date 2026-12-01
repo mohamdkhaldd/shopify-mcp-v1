@@ -30,7 +30,7 @@ export default function OutgoingIncoming() {
     <div className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">الصادر والوارد</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">الصادر والإيراد</h1>
           <p className="text-sm text-slate-500 mt-1">
             كل فلوس الشركة اللي خرجت (مصاريف معدات، دفعات شركاء وموردين، سلف ومكافآت، هالك) وكل الفلوس اللي دخلت من المقاولين.
           </p>
@@ -58,7 +58,7 @@ export default function OutgoingIncoming() {
             tab === "incoming" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
           ].join(" ")}
         >
-          الوارد
+          الإيراد
         </button>
       </div>
 
@@ -289,7 +289,7 @@ function IncomingView({ data }: { data: IncomingSummary }) {
   return (
     <div className="space-y-5">
       <div className="bg-white rounded-card shadow-card p-5">
-        <div className="text-sm text-slate-500 font-semibold">إجمالي الوارد الشهر ده</div>
+        <div className="text-sm text-slate-500 font-semibold">إجمالي الإيراد الشهر ده</div>
         <div className="mt-2 text-2xl font-extrabold text-primary">{formatEGP(data.totalIncoming)}</div>
       </div>
 

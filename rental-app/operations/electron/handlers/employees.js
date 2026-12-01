@@ -3,7 +3,7 @@ module.exports = function register(db, ipcMain, shared) {
   const { pushToCloud } = shared;
 
   // --- Employees (drivers / salaried workers) ---
-  ipcMain.handle("employees:list", () => db.prepare("SELECT * FROM employees ORDER BY name").all());
+  ipcMain.handle("employees:list", () => db.prepare("SELECT * FROM employees ORDER BY COALESCE(sort_order, 999999), name").all());
   ipcMain.handle("employees:create", (_e, { name, wage_type, rate, fixed_salary }) => {
     const trimmedName = name.trim();
     const tx = db.transaction(() => {

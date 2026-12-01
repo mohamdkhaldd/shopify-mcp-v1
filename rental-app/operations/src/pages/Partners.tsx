@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ReorderButton from "../components/ReorderButton";
 import Icon from "../components/Icon";
 import { partnersDashboardApi } from "../api/client";
 import { PartnerSummary } from "../api/types";
@@ -10,8 +11,9 @@ export default function Partners() {
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  const load = () => partnersDashboardApi.summary().then(setItems).finally(() => setLoading(false));
   useEffect(() => {
-    partnersDashboardApi.summary().then(setItems).finally(() => setLoading(false));
+    load();
   }, []);
 
   if (selectedId !== null) {
@@ -20,11 +22,14 @@ export default function Partners() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">الشركاء</h1>
         <p className="text-sm text-slate-500 mt-1">
           إجمالي المستحق لكل شريك بيتحسب تلقائيًا من نسبته في كل معدة شغال فيها.
         </p>
+      </div>
+      <ReorderButton table="partners" label="الشركاء" items={items.map((c) => ({ id: c.id, name: c.name }))} onSaved={load} />
       </div>
 
       {loading ? (

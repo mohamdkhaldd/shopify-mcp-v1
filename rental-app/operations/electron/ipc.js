@@ -8,6 +8,7 @@ const { pushToCloud } = require("./sync");
 // والحسابات المشتركة في calc.js و shared.js.
 const SECTIONS = [
   require("./handlers/partners"),
+  require("./handlers/order"),
   require("./handlers/employees"),
   require("./handlers/contractors"),
   require("./handlers/expenseCategories"),
@@ -37,11 +38,44 @@ const SECTIONS = [
 ];
 
 function registerIpcHandlers(db) {
+  // الحسابات المحفوظة بتتمسح مع أي كتابة في قاعدة البيانات (من الشاشة أو من المزامنة)
+  const { clearCalcCache } = require("./calc");
+  const rawPrepare = db.prepare.bind(db);
+  const stmts = new Map();
+  db.prepare = (sql) => {
+    let s = stmts.get(sql);
+    if (!s) {
+      const st = rawPrepare(sql);
+      s = {
+        run: (...a) => {
+          clearCalcCache();
+          return st.run(...a);
+        },
+        get: (...a) => st.get(...a),
+        all: (...a) => st.all(...a),
+      };
+      stmts.set(sql, s);
+    }
+    return s;
+  };
+  const rawExec = db.exec.bind(db);
+  db.exec = (sql) => {
+    clearCalcCache();
+    return rawExec(sql);
+  };
+  // وكل طلب جديد من الشاشة بيبدأ من غير حسابات قديمة
+  const ipc = {
+    handle: (channel, fn) =>
+      ipcMain.handle(channel, (...a) => {
+        clearCalcCache();
+        return fn(...a);
+      }),
+  };
   setFeeDb(db);
   // pushToCloud: المزامنة بتتبعت من هنا (على التابلت ملف sync بيتبدل بنسخة المتصفح)
   const shared = { ...makeShared(db), pushToCloud };
-  for (const register of SECTIONS) register(db, ipcMain, shared);
-  registerExtraHandlers(db, { payrollSummary: shared.payrollSummary, partnersSummary: shared.partnersSummary });
+  for (const register of SECTIONS) register(db, ipc, shared);
+  registerExtraHandlers(db, { payrollSummary: shared.payrollSummary, partnersSummary: shared.partnersSummary }, ipc);
 }
 
 module.exports = { registerIpcHandlers };

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ReorderButton from "../components/ReorderButton";
 import Icon from "../components/Icon";
 import { equipmentApi } from "../api/client";
 import { Equipment as EquipmentType, EquipmentSheetMismatch } from "../api/types";
@@ -12,8 +13,9 @@ export default function Equipment() {
   const [selected, setSelected] = useState<EquipmentType | null>(null);
   const [mismatches, setMismatches] = useState<Map<number, EquipmentSheetMismatch["months"]>>(new Map());
 
+  const load = () => equipmentApi.list().then(setItems).finally(() => setLoading(false));
   useEffect(() => {
-    equipmentApi.list().then(setItems).finally(() => setLoading(false));
+    load();
   }, []);
 
   // بيتحدّث كل ما ترجع للقائمة من صفحة معدة، عشان العلامة الحمرا تختفي أول
@@ -29,9 +31,12 @@ export default function Equipment() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">المعدات</h1>
-        <p className="text-sm text-slate-500 mt-1">اختر معدة عشان تدخل السركي والمقاول والمصروفات وتشوف الأرباح.</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">المعدات</h1>
+          <p className="text-sm text-slate-500 mt-1">اختر معدة عشان تدخل السركي والمقاول والمصروفات وتشوف الأرباح.</p>
+        </div>
+        <ReorderButton table="equipment" label="المعدات" items={items.map((c) => ({ id: c.id, name: c.name }))} onSaved={load} />
       </div>
 
       {loading ? (

@@ -12,14 +12,28 @@ type Detail = { title: string; items: { label: string; amount: number }[]; total
 
 // الرئيسية: أرقام الشهر الأول، وتحتها خط، وبعدين نفس الأرقام من أول السنة.
 // كل مربع بتدوس عليه بيطلّع تفاصيله.
+// آخر أرقام اتحسبت لكل شهر — لما ترجع للرئيسية بتظهر على طول وبتتحدّث في الخلفية.
+const lastPeriods = new Map<string, Periods>();
+
 export default function DashboardPeriods() {
   const [month, setMonth] = useState(currentMonthKey());
-  const [data, setData] = useState<Periods | null>(null);
+  const [data, setData] = useState<Periods | null>(() => lastPeriods.get(currentMonthKey()) ?? null);
   const [detail, setDetail] = useState<Detail>(null);
 
   useEffect(() => {
-    setData(null);
-    dashboardApi.period(month).then(setData);
+    let alive = true;
+    setData(lastPeriods.get(month) ?? null);
+    // نسيب الصفحة تترسم الأول، وبعدين نحسب
+    const t = window.setTimeout(() => {
+      dashboardApi.period(month).then((d) => {
+        lastPeriods.set(month, d);
+        if (alive) setData(d);
+      });
+    }, 30);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
   }, [month]);
 
   if (!data) return <div className="text-sm text-slate-400">جاري التحميل...</div>;
@@ -69,20 +83,16 @@ export default function DashboardPeriods() {
   );
 }
 
+const DUES_ORDER = ["company", "drivers", "suppliers", "partners"];
+
+// الترتيب: عدد المعدات، الإيرادات، المصروفات، صافي الربح، وبعدين المستحقات
+// (للشركة، السواقين، الموردين، الشركاء).
 function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; sub: string; onDetail: (d: Detail) => void }) {
   const open = (title: string, items: { label: string; amount: number }[], total: number) => onDetail({ title: `${title} — ${sub}`, items, total });
+  const netWith = p.net.total + p.commission;
+  const dues = [...p.dues].sort((a, b) => DUES_ORDER.indexOf(a.key) - DUES_ORDER.indexOf(b.key));
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-      <KpiCard
-        privacyId={`${tag}-net`}
-        label="صافي الربح"
-        hero={p.net.total >= 0}
-        value={formatEGP(p.net.total)}
-        icon={p.net.total >= 0 ? "trendUp" : "trendDown"}
-        tone={p.net.total >= 0 ? "positive" : "negative"}
-        sub="بعد الكوميشن والمصروفات — بالمعدة"
-        onClick={() => open("صافي الربح", p.net.items, p.net.total)}
-      />
       <KpiCard
         privacyId={`${tag}-eq`}
         label="عدد المعدات"
@@ -92,20 +102,20 @@ function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; su
       />
       <KpiCard
         privacyId={`${tag}-gross`}
-        label="الدخل (قبل الكوميشن)"
+        label="الإيرادات"
         value={formatEGP(p.gross)}
         icon="trendUp"
         tone="positive"
-        sub="المعدات اشتغلت بكام توتال"
+        sub="المعدات اشتغلت بكام (الإجمالي)"
         onClick={() =>
           open(
-            "الدخل",
+            "الإيرادات",
             [
-              { label: "اللي المعدات اشتغلت بيه (توتال)", amount: p.gross },
-              { label: `− كوميشن ${person()}`, amount: -p.commission },
-              { label: "= دخل الشركة بعد الكوميشن", amount: p.companyIncome },
+              { label: "الإيرادات (الإجمالي)", amount: p.gross },
+              { label: `منها كوميشن ${person()}`, amount: p.commission },
+              { label: "ومن غير الكوميشن", amount: p.companyIncome },
             ],
-            p.companyIncome,
+            p.gross,
           )
         }
       />
@@ -117,7 +127,28 @@ function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; su
         sub="مصاريف المعدات ومرتبات السواقين"
         onClick={() => open("المصروفات", p.expenses.items, p.expenses.total)}
       />
-      {p.dues.map((d) => (
+      <KpiCard
+        privacyId={`${tag}-net`}
+        label="صافي الربح"
+        hero={netWith >= 0}
+        value={formatEGP(netWith)}
+        icon={netWith >= 0 ? "trendUp" : "trendDown"}
+        tone={netWith >= 0 ? "positive" : "negative"}
+        sub="الإيرادات − المصروفات (الإجمالي)"
+        onClick={() =>
+          open(
+            "صافي الربح",
+            [
+              { label: "صافي الربح (الإجمالي)", amount: netWith },
+              { label: `منه كوميشن ${person()}`, amount: p.commission },
+              { label: "صافي الربح من غير الكوميشن", amount: p.net.total },
+              ...p.net.items.map((x) => ({ label: `   ${x.label} (من غير الكوميشن)`, amount: x.amount })),
+            ],
+            netWith,
+          )
+        }
+      />
+      {dues.map((d) => (
         <KpiCard
           key={d.key}
           privacyId={`${tag}-${d.key}`}

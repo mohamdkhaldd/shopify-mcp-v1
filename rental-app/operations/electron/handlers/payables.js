@@ -131,7 +131,7 @@ module.exports = function register(db, ipcMain, shared) {
     };
     const paidStmt = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM partner_payments WHERE partner_id = ? AND date LIKE ?");
     const partners = db
-      .prepare("SELECT * FROM partners ORDER BY name")
+      .prepare("SELECT * FROM partners ORDER BY COALESCE(sort_order, 999999), name")
       .all()
       .map((p) => {
         const shares = db.prepare("SELECT equipment_id, percentage FROM equipment_partner_shares WHERE partner_id = ?").all(p.id);
@@ -151,7 +151,7 @@ module.exports = function register(db, ipcMain, shared) {
     const contractorWorkStmt = db.prepare("SELECT * FROM daily_logs WHERE role = 'contractor' AND person_name = ?");
     const contractorPaidStmt = db.prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM contractor_payments WHERE contractor_id = ?");
     const receivables = db
-      .prepare("SELECT * FROM contractors ORDER BY name")
+      .prepare("SELECT * FROM contractors ORDER BY COALESCE(sort_order, 999999), name")
       .all()
       .map((c) => {
         const work = contractorWorkTotal(db, c, contractorWorkStmt.all(c.name));

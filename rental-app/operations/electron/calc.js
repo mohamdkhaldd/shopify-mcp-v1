@@ -50,7 +50,7 @@ function contractorWorkTotal(db, contractor, logs) {
   return logs.reduce((s, l) => s + computeDayValue(l), 0) * contractorTaxFactor(db, contractor);
 }
 
-function contractorMonthBreakdown(db, contractor) {
+function _contractorMonthBreakdown(db, contractor) {
   const logs = db
     .prepare("SELECT * FROM daily_logs WHERE role = 'contractor' AND person_name = ?")
     .all(contractor.name);
@@ -249,7 +249,7 @@ function driverBonusShares(db, equipmentId, month) {
   return [...byName.entries()].map(([name, amount]) => ({ name, amount }));
 }
 
-function driverSalaryForEquipment(db, equipmentId, month) {
+function _driverSalaryForEquipment(db, equipmentId, month) {
   const logs = month
     ? db
         .prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role = 'driver' AND date LIKE ?")
@@ -280,7 +280,7 @@ function driverSalaryBreakdownForEquipment(db, equipmentId, month) {
 
 // صافي ربح معدة واحدة في شهر واحد — دخل السركي + السركي سوق ناقص المصروفات
 // اليدوية ناقص مرتب السائق. مستخدمة في توزيع أرباح الشركاء بالشهر وبالسنة.
-function equipmentMonthNetProfit(db, equipmentId, monthKey) {
+function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
   const driverIncome = db
     .prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role = 'driver' AND date LIKE ?")
     .all(equipmentId, `${monthKey}%`)
@@ -311,4 +311,25 @@ function equipmentShiftIncomeBreakdown(db, equipmentId, monthKey) {
   return [...byShift.entries()].map(([shift_label, income]) => ({ shift_label, income }));
 }
 
-module.exports = { computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };
+// ذاكرة حسابات قصيرة: نفس الحساب (ربح معدة في شهر، مرتب سواقها، شهور المقاول)
+// بيتطلب عشرات المرات في نفس الشاشة — بنحسبه مرة واحدة. بتتمسح مع أي تسجيل
+// أو مسح، ومع كل طلب جديد من الشاشة (ipc.js)، فالأرقام دايمًا مظبوطة.
+const memo = new Map();
+function clearCalcCache() {
+  memo.clear();
+}
+const keyOf = (a) => (a && typeof a === "object" ? JSON.stringify(a) : String(a));
+function cached(name, fn) {
+  return (db, ...args) => {
+    const k = `${name}|${args.map(keyOf).join("|")}`;
+    if (memo.has(k)) return memo.get(k);
+    const v = fn(db, ...args);
+    memo.set(k, v);
+    return v;
+  };
+}
+const contractorMonthBreakdown = cached("cmb", _contractorMonthBreakdown);
+const driverSalaryForEquipment = cached("dse", _driverSalaryForEquipment);
+const equipmentMonthNetProfit = cached("emp", _equipmentMonthNetProfit);
+
+module.exports = { clearCalcCache, cached, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };

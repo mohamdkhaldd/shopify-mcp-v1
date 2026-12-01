@@ -3,7 +3,7 @@ module.exports = function register(db, ipcMain, shared) {
   const { pushToCloud } = shared;
 
   // --- Contractors ---
-  ipcMain.handle("contractors:list", () => db.prepare("SELECT * FROM contractors ORDER BY name").all());
+  ipcMain.handle("contractors:list", () => db.prepare("SELECT * FROM contractors ORDER BY COALESCE(sort_order, 999999), name").all());
   ipcMain.handle("contractors:create", (_e, { name, opening_balance }) => {
     const info = db
       .prepare("INSERT INTO contractors (name, opening_balance) VALUES (?, ?)")

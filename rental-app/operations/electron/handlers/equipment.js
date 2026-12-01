@@ -7,7 +7,7 @@ module.exports = function register(db, ipcMain, shared) {
   // صافي ربحها من أول ما بدأت (equipmentAllTimeProfit) — زي جدول الإكسيل
   // القديم اللي كان بيوضح إيه اللي اتشرا بكام وإيه اللي رجّع فلوسه.
   const getEquipmentWithShares = () => {
-    const rows = db.prepare("SELECT * FROM equipment ORDER BY name").all();
+    const rows = db.prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all();
     const shareStmt = db.prepare(
       "SELECT partner_id, percentage FROM equipment_partner_shares WHERE equipment_id = ?"
     );

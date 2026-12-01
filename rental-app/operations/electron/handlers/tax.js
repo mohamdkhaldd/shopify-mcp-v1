@@ -36,7 +36,7 @@ module.exports = function register(db, ipcMain) {
       month: monthTax(month),
       year: { year, months: all, base: sum("base"), vat: sum("vat"), wht: sum("wht"), vatPaid: sum("vatPaid"), vatDue: sum("vatDue") },
       payments: db.prepare("SELECT * FROM tax_payments WHERE date LIKE ? ORDER BY date DESC, id DESC").all(`${year}%`),
-      contractors: db.prepare("SELECT id, name, is_company, vat_applies, wht_applies FROM contractors ORDER BY name").all(),
+      contractors: db.prepare("SELECT id, name, is_company, vat_applies, wht_applies FROM contractors ORDER BY COALESCE(sort_order, 999999), name").all(),
     };
   });
 

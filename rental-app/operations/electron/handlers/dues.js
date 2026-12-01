@@ -187,7 +187,7 @@ module.exports = function register(db, ipcMain, shared) {
     {
       const due = dateIn(month, dayFor("partners"));
       const forMonth = salaryMonthFor(due);
-      for (const p of db.prepare("SELECT * FROM partners ORDER BY name").all()) {
+      for (const p of db.prepare("SELECT * FROM partners ORDER BY COALESCE(sort_order, 999999), name").all()) {
         const r = partnerMonths(p).get(forMonth);
         if (!r || (r.raw <= 0.005 && r.paid <= 0.005)) continue;
         push({
@@ -213,7 +213,7 @@ module.exports = function register(db, ipcMain, shared) {
     {
       const due = dateIn(month, dayFor("contractors"));
       const forMonth = salaryMonthFor(due);
-      for (const c of db.prepare("SELECT * FROM contractors ORDER BY name").all()) {
+      for (const c of db.prepare("SELECT * FROM contractors ORDER BY COALESCE(sort_order, 999999), name").all()) {
         const m = contractorMonthBreakdown(db, c).months.find((x) => x.month === forMonth);
         if (!m || (m.work ?? 0) <= 0.005) continue;
         const eq = db

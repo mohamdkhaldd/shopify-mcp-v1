@@ -37,7 +37,7 @@ module.exports = function register(db, ipcMain, shared) {
   // (all time, not just one month — this is a running balance), minus what
   // has actually been paid out.
   ipcMain.handle("contractors:summary", () => {
-    const contractors = db.prepare("SELECT * FROM contractors ORDER BY name").all();
+    const contractors = db.prepare("SELECT * FROM contractors ORDER BY COALESCE(sort_order, 999999), name").all();
     const workStmt = db.prepare("SELECT * FROM daily_logs WHERE role = 'contractor' AND person_name = ?");
     const paidStmt = db.prepare(
       "SELECT COALESCE(SUM(amount), 0) AS total FROM contractor_payments WHERE contractor_id = ?"
@@ -87,7 +87,7 @@ module.exports = function register(db, ipcMain, shared) {
     return {
       contractor,
       workByEquipment: [...byEquipment.values()],
-      months: months.reverse(),
+      months: [...months].reverse(),
       advance,
       payments,
       totalWork,

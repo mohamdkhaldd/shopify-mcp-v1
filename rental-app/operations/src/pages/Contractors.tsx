@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ReorderButton from "../components/ReorderButton";
 import Icon from "../components/Icon";
 import { contractorsDashboardApi } from "../api/client";
 import { ContractorSummary } from "../api/types";
@@ -10,8 +11,9 @@ export default function Contractors() {
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
+  const load = () => contractorsDashboardApi.summary().then(setItems).finally(() => setLoading(false));
   useEffect(() => {
-    contractorsDashboardApi.summary().then(setItems).finally(() => setLoading(false));
+    load();
   }, []);
 
   if (selectedId !== null) {
@@ -20,11 +22,14 @@ export default function Contractors() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">المقاولين</h1>
         <p className="text-sm text-slate-500 mt-1">
           كل مقاول المستحق عليه بيتحسب تلقائيًا من سجلات المقاول في كل المعدات، وبينقص لما يدفع.
         </p>
+      </div>
+      <ReorderButton table="contractors" label="المقاولين" items={items.map((c) => ({ id: c.id, name: c.name }))} onSaved={load} />
       </div>
 
       {loading ? (

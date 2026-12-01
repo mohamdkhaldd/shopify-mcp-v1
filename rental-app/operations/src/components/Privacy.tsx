@@ -122,23 +122,29 @@ export function EyeAllButton() {
   );
 }
 
-// بلوك عليه بلور لما يكون مخفي، وعين في ركنه.
+// بلوك بيتخفى لما تدوس العين اللي في ركنه.
 export function Blurrable({ id, children, className = "" }: { id: string; children: ReactNode; className?: string }) {
   const p = usePrivacy();
   const hidden = p?.isHidden(id) ?? false;
   return (
     <div className={`relative ${className}`}>
       <EyeButton id={id} className="absolute top-3 left-3 z-10 bg-white/80" />
-      <div className={hidden ? "blur-md select-none pointer-events-none transition" : "transition"} aria-hidden={hidden}>
-        {children}
-      </div>
+      {/* مخفي: الرسم مبيترسمش خالص (التغبيش كان تقيل على التابلت والموبايل) */}
+      {hidden ? (
+        <div className="min-h-[140px] flex flex-col items-center justify-center gap-2 text-slate-400 text-sm select-none">
+          <div className="tracking-[0.3em] text-lg">••••••</div>
+          <div>الأرقام مخفية — دوس على العين تظهرها</div>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 }
 
-// رقم واحد عليه بلور.
+// رقم واحد: مخفي = نقط بدل الرقم.
 export function Secret({ id, children }: { id: string; children: ReactNode }) {
   const p = usePrivacy();
   const hidden = p?.isHidden(id) ?? false;
-  return <span className={hidden ? "blur-md select-none" : ""}>{children}</span>;
+  return hidden ? <span className="select-none tracking-widest text-slate-400">••••••</span> : <>{children}</>;
 }

@@ -4,7 +4,7 @@ const { computeDayValue, computeDriverWageValue, getEmployeeStateForMonth, month
 // بتتبني مرة واحدة على قاعدة البيانات وبتتوزع على ملفات handlers/.
 module.exports = function makeShared(db) {
   function payrollSummary(month) {
-    const employees = db.prepare("SELECT * FROM employees ORDER BY name").all();
+    const employees = db.prepare("SELECT * FROM employees ORDER BY COALESCE(sort_order, 999999), name").all();
     const driverLogsStmt = db.prepare(
       "SELECT * FROM daily_logs WHERE role = 'driver' AND person_name = ? AND date LIKE ?"
     );
@@ -30,6 +30,8 @@ module.exports = function makeShared(db) {
       const deductionsTotal = deductionsStmt.get(emp.id, month).total;
       const paidTotal = paidStmt.get(emp.id, month).total;
       const state = getEmployeeStateForMonth(db, emp.id, month);
+      // اشتغل الشهر ده أو ليه/عليه فلوس فيه؟ (القديم اللي مالوش حاجة بيتخفى)
+      const active = driverLogsStmt.all(emp.name, `${month}%`).length > 0 || !!(advancesTotal || bonusesTotal || deductionsTotal || paidTotal);
       if (state.wage_type === "monthly") {
         const { grossPay } = monthlyEmployeeGrossPay(db, emp, month);
         const netPay = grossPay - advancesTotal - deductionsTotal;
@@ -48,6 +50,7 @@ module.exports = function makeShared(db) {
           paid_total: paidTotal,
           taken_total: advancesTotal + bonusesTotal + paidTotal,
           remaining: netPay - paidTotal,
+          active,
         };
       }
       const logs = driverLogsStmt.all(emp.name, `${month}%`);
@@ -68,6 +71,7 @@ module.exports = function makeShared(db) {
         paid_total: paidTotal,
         taken_total: advancesTotal + bonusesTotal + paidTotal,
         remaining: netPay - paidTotal,
+        active,
       };
     });
   }
@@ -100,7 +104,7 @@ module.exports = function makeShared(db) {
   // كل الوقت من أول ما اتسجلت أي بيانات — مستخدمة في شيت الكوميشن الشهري
   // وفي رصيد "خزنة حسن" الكلي.
   function computeCommissionRows(month) {
-    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY name").all();
+    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all();
     const rows = [];
 
     for (const equipment of equipmentList) {
@@ -178,7 +182,9 @@ module.exports = function makeShared(db) {
   // applied to every equipment's all-time net profit (income - expenses),
   // summed across every equipment they hold a share in — a running balance,
   // same idea as the contractors' remaining balance.
-  function equipmentAllTimeProfit(equipmentId) {
+  const eatCached = require("./calc").cached("eat", (_db, equipmentId) => _equipmentAllTimeProfit(equipmentId));
+  const equipmentAllTimeProfit = (equipmentId) => eatCached(db, equipmentId);
+  function _equipmentAllTimeProfit(equipmentId) {
     const income = db
       .prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role IN ('driver', 'market')")
       .all(equipmentId)
@@ -191,7 +197,7 @@ module.exports = function makeShared(db) {
   }
 
   function partnersSummary() {
-    const partners = db.prepare("SELECT * FROM partners ORDER BY name").all();
+    const partners = db.prepare("SELECT * FROM partners ORDER BY COALESCE(sort_order, 999999), name").all();
     const sharesStmt = db.prepare(
       `SELECT eps.equipment_id, eps.percentage, e.name AS equipment_name
        FROM equipment_partner_shares eps JOIN equipment e ON e.id = eps.equipment_id

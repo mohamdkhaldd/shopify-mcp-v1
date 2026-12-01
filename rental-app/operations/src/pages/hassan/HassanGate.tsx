@@ -64,7 +64,7 @@ export default function HassanGate({ children }: { children: (lock: () => void) 
   return (
     <div className="relative min-h-[60vh]">
       {/* الصفحة متغطية — البيانات نفسها مبتتحملش لحد ما الباسورد يتكتب */}
-      <div className="blur-md select-none pointer-events-none space-y-4" aria-hidden>
+      <div className="opacity-40 select-none pointer-events-none space-y-4" aria-hidden>
         <div className="grid grid-cols-2 gap-4">
           <div className="bg-white rounded-card shadow-card h-24" />
           <div className="bg-white rounded-card shadow-card h-24" />

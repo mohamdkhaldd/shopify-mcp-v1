@@ -178,6 +178,8 @@ export interface SalaryPayment {
 }
 
 export interface PayrollRow {
+  /** اشتغل الشهر ده أو ليه/عليه فلوس فيه */
+  active?: boolean;
   id: number;
   name: string;
   wage_type: WageType;

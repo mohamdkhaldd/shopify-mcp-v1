@@ -1,4 +1,5 @@
 import { Fragment, FormEvent, useEffect, useState } from "react";
+import ReorderButton from "../components/ReorderButton";
 import EditRowButton from "../components/EditRowButton";
 import MonthPicker from "../components/equipment/MonthPicker";
 import Icon from "../components/Icon";
@@ -477,8 +478,15 @@ export default function Salaries() {
   const [rows, setRows] = useState<PayrollRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const [allRows, setAllRows] = useState<PayrollRow[]>([]);
 
-  const refresh = () => payrollApi.summary(month).then(setRows);
+  const refresh = () => payrollApi.summary(month).then(setAllRows);
+  // اللي اشتغل الشهر ده أو ليه/عليه فلوس فيه بس — والباقي ورا «اظهر الكل»
+  useEffect(() => {
+    setRows(showAll ? allRows : allRows.filter((r) => r.active !== false));
+  }, [allRows, showAll]);
+  const hiddenCount = allRows.filter((r) => r.active === false).length;
 
   useEffect(() => {
     setLoading(true);
@@ -498,8 +506,19 @@ export default function Salaries() {
             دوس على اسم أي سائق تشوف شيت مرتبه بالتفصيل — الأيام والمعدات والسلف والحافز — وتقدر تصوره وتبعتهوله.
           </p>
         </div>
-        <MonthPicker month={month} onChange={setMonth} />
+        <div className="flex items-center gap-2 flex-wrap">
+          <ReorderButton table="employees" label="السواقين" items={allRows.map((r) => ({ id: r.id, name: r.name }))} onSaved={refresh} />
+          <MonthPicker month={month} onChange={setMonth} />
+        </div>
       </div>
+      {hiddenCount > 0 && (
+        <div className="no-print text-xs text-slate-500 -mt-3">
+          {showAll ? "ظاهر كل السواقين." : `مخفي ${hiddenCount} سواق ماشتغلوش الشهر ده ومالهمش فلوس فيه.`}{" "}
+          <button onClick={() => setShowAll((v) => !v)} className="text-primary font-semibold underline">
+            {showAll ? "اخفي اللي ماشتغلش" : "اظهر الكل"}
+          </button>
+        </div>
+      )}
 
       <div className="bg-white rounded-card shadow-card p-5">
         {loading ? (

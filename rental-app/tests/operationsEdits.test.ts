@@ -13,7 +13,8 @@ function ops() {
   const shared = { ...makeShared(db), pushToCloud() {} };
   for (const s of sections) s(db, ipc, shared);
   require("../operations/electron/extras.js").registerExtraHandlers(db, { payrollSummary: shared.payrollSummary, partnersSummary: shared.partnersSummary }, ipc);
-  const call = (c: string, a: unknown) => h[c](null, a) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { clearCalcCache } = require("../operations/electron/calc.js");
+  const call = (c: string, a: unknown) => (clearCalcCache(), h[c](null, a)) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   return { db, call };
 }
 

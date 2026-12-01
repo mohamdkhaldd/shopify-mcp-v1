@@ -23,13 +23,24 @@ import { DashboardSummary } from "../api/types";
 import { formatEGP } from "../utils/format";
 import { SectionId } from "../nav";
 
+let lastSummary: DashboardSummary | null = null;
+
 export default function Dashboard({ onNavigate }: { onNavigate?: (id: SectionId) => void }) {
   const { theme } = useTheme();
-  const [summary, setSummary] = useState<DashboardSummary | null>(null);
-
+  const [summary, setSummary] = useState<DashboardSummary | null>(lastSummary);
 
   useEffect(() => {
-    dashboardApi.summary().then(setSummary);
+    let alive = true;
+    const t = window.setTimeout(() => {
+      dashboardApi.summary().then((s) => {
+        lastSummary = s;
+        if (alive) setSummary(s);
+      });
+    }, 60);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
   }, []);
 
 

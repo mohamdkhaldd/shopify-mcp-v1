@@ -17,7 +17,7 @@ module.exports = function register(db, ipcMain, shared) {
   // صافي ربح معداته في الشهر ده − اللي اتدفعله بتاريخ في الشهر ده.
   function monthDuesFor(month) {
     const contractors = db
-      .prepare("SELECT * FROM contractors ORDER BY name")
+      .prepare("SELECT * FROM contractors ORDER BY COALESCE(sort_order, 999999), name")
       .all()
       .map((c) => {
         // نفس حساب شيت المقاول شهر بشهر: الدفعة اللي عن شهر معين بتروح له،
@@ -50,7 +50,7 @@ module.exports = function register(db, ipcMain, shared) {
       return profitCache.get(equipmentId);
     };
     const partners = db
-      .prepare("SELECT * FROM partners ORDER BY name")
+      .prepare("SELECT * FROM partners ORDER BY COALESCE(sort_order, 999999), name")
       .all()
       .map((p) => {
         const shares = db
@@ -84,7 +84,7 @@ module.exports = function register(db, ipcMain, shared) {
     const now = new Date();
     const year = String(now.getFullYear());
     const currentMonthIndex = now.getMonth();
-    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY name").all();
+    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all();
 
     function equipmentMonthTotals(equipmentId, monthKey) {
       const income = db
@@ -181,7 +181,7 @@ module.exports = function register(db, ipcMain, shared) {
   // الدخل قبل الكوميشن = اللي المعدات اشتغلت بيه فعلاً (سعر المقاول + السوق
   // كامل)، والكوميشن = الفرق بين المقاول والسركي (زي شيت الكوميشن بالظبط).
   function periodMonth(month) {
-    const equipment = db.prepare("SELECT * FROM equipment ORDER BY name").all();
+    const equipment = db.prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all();
     const logs = (eid, role) => db.prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role = ? AND date LIKE ?").all(eid, role, `${month}%`);
     let gross = 0;
     let working = 0;
