@@ -3,17 +3,26 @@ module.exports = function register(db, ipcMain, shared) {
   const { pushToCloud } = shared;
 
   // --- Expense categories ---
+  const { GROUP_KEYS, guessGroup, EXPENSE_GROUPS } = require("../expenseGroups");
+  const grpOf = (grp, name) => (GROUP_KEYS.includes(grp) ? grp : guessGroup(name));
   ipcMain.handle("expenseCategories:list", () =>
     db.prepare("SELECT * FROM expense_categories ORDER BY name").all()
   );
+  ipcMain.handle("expenseCategories:groups", () => EXPENSE_GROUPS);
+  ipcMain.handle("expenseCategories:setGroup", (_e, { id, grp }) => {
+    if (!GROUP_KEYS.includes(grp)) throw new Error("مش فاهم النوع");
+    db.prepare("UPDATE expense_categories SET grp = ? WHERE id = ?").run(grp, id);
+    return { ok: true };
+  });
   // own_fund: "خزنة لوحدها" (المكنيكي، السكن) — مبيتحسبش في الكوميشن.
-  ipcMain.handle("expenseCategories:create", (_e, { name, counts_as_commission, own_fund }) => {
+  ipcMain.handle("expenseCategories:create", (_e, { name, counts_as_commission, own_fund, grp }) => {
     const fund = own_fund ? 1 : 0;
     const commission = counts_as_commission && !fund ? 1 : 0;
+    const g = grpOf(grp, name);
     const info = db
-      .prepare("INSERT INTO expense_categories (name, counts_as_commission, own_fund) VALUES (?, ?, ?)")
-      .run(name.trim(), commission, fund);
-    const created = { id: info.lastInsertRowid, name: name.trim(), counts_as_commission: !!commission, own_fund: !!fund };
+      .prepare("INSERT INTO expense_categories (name, counts_as_commission, own_fund, grp) VALUES (?, ?, ?, ?)")
+      .run(name.trim(), commission, fund, g);
+    const created = { id: info.lastInsertRowid, name: name.trim(), counts_as_commission: !!commission, own_fund: !!fund, grp: g };
     pushToCloud("expense_categories", created.id, created);
     return created;
   });

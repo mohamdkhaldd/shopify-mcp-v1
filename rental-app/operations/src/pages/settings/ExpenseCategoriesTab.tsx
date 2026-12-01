@@ -4,11 +4,13 @@ import { ExpenseCategory } from "../../api/types";
 import Icon from "../../components/Icon";
 import { useUndo } from "../../context/UndoContext";
 import { person } from "../../person";
+import { EXPENSE_GROUPS } from "../../utils/expenseGroups";
 
 export default function ExpenseCategoriesTab() {
   const [items, setItems] = useState<ExpenseCategory[]>([]);
   const [name, setName] = useState("");
   const [countsAsCommission, setCountsAsCommission] = useState(false);
+  const [grp, setGrp] = useState("maintenance");
   const [loading, setLoading] = useState(true);
   const { pushUndo } = useUndo();
 
@@ -22,7 +24,7 @@ export default function ExpenseCategoriesTab() {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    await expenseCategoriesApi.create(trimmed, countsAsCommission);
+    await expenseCategoriesApi.create(trimmed, countsAsCommission, false, grp);
     setName("");
     setCountsAsCommission(false);
     await refresh();
@@ -40,7 +42,7 @@ export default function ExpenseCategoriesTab() {
     await expenseCategoriesApi.remove(id);
     await refresh();
     pushUndo(`اتمسح نوع المصروف "${item.name}"`, async () => {
-      await expenseCategoriesApi.create(item.name, item.counts_as_commission, !!item.own_fund);
+      await expenseCategoriesApi.create(item.name, item.counts_as_commission, !!item.own_fund, item.grp ?? undefined);
       await refresh();
     });
   }
@@ -48,6 +50,10 @@ export default function ExpenseCategoriesTab() {
   return (
     <div className="bg-white rounded-card shadow-card p-5">
       <h2 className="font-bold text-slate-800 mb-1">أنواع المصروفات</h2>
+      <p className="text-xs text-slate-500 mb-2">
+        كل مصروف تحت نوع من الـ ٦ أنواع العامة (مصاريف إدارية، سائق، أعطال، نثريات، صيانة دورية، تطوير)، وتحت كل نوع البنود اللي بتكتبها انت (زي تحت الصيانة الدورية: زيت، فلاتر). مرتب
+        السائق بيتحسب لوحده تحت «سائق».
+      </p>
       <p className="text-xs text-slate-400 mb-4">
         "يتحسب في كوميشن {person()}": أي مصروف من النوع ده على أي معدة يتضاف لكوميشن {person()}. "خزنة لوحدها" (زي المكنيكي
         والسكن): بيدخل خزنة باسم النوع ده في صفحة {person()} ← الخزن، مش في الكوميشن.
@@ -57,9 +63,16 @@ export default function ExpenseCategoriesTab() {
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="اسم نوع المصروف (زي: صيانة، وقود)"
+          placeholder="اسم البند (زي: زيت موتور، فلاتر)"
           className="flex-1 min-w-[160px] rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
+        <select value={grp} onChange={(e) => setGrp(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white" aria-label="تحت أنهي نوع">
+          {EXPENSE_GROUPS.map((g) => (
+            <option key={g.key} value={g.key}>
+              تحت: {g.label}
+            </option>
+          ))}
+        </select>
         <label className="flex items-center gap-1.5 text-xs text-slate-500">
           <input
             type="checkbox"
@@ -74,7 +87,7 @@ export default function ExpenseCategoriesTab() {
           className="shrink-0 flex items-center gap-1.5 bg-primary text-white rounded-xl px-4 py-2 text-sm font-semibold hover:bg-primary-dark transition-colors"
         >
           <Icon name="settings" className="w-4 h-4" />
-          إضافة نوع
+          إضافة بند
         </button>
       </form>
 
@@ -83,35 +96,59 @@ export default function ExpenseCategoriesTab() {
       ) : items.length === 0 ? (
         <div className="text-sm text-slate-400">لسه مفيش أنواع مصروفات مسجلة.</div>
       ) : (
-        <ul className="divide-y divide-slate-50">
-          {items.map((item) => (
-            <li key={item.id} className="flex items-center justify-between py-2.5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-primary-light text-primary flex items-center justify-center">
-                  <Icon name="treasury" className="w-4 h-4" />
+        <div className="space-y-4">
+          {EXPENSE_GROUPS.map((g) => {
+            const list = items.filter((i) => (i.grp ?? "petty") === g.key);
+            return (
+              <div key={g.key} className="rounded-xl border border-slate-200">
+                <div className="px-3 py-2 bg-slate-50 rounded-t-xl flex items-center justify-between">
+                  <b className="text-sm text-slate-800">{g.label}</b>
+                  <span className="text-xs text-slate-400">{g.key === "driver" ? "+ مرتب السائق لوحده" : `${list.length} بند`}</span>
                 </div>
-                <span className="text-sm font-semibold text-slate-700">{item.name}</span>
+                {list.length === 0 ? (
+                  <div className="px-3 py-2.5 text-xs text-slate-400">مفيش بنود تحته لسه.</div>
+                ) : (
+                  <ul className="divide-y divide-slate-50 px-3">
+                    {list.map((item) => (
+                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                        <span className="text-sm font-semibold text-slate-700">{item.name}</span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <select
+                            value={item.grp ?? "petty"}
+                            onChange={async (e) => {
+                              await expenseCategoriesApi.setGroup(item.id, e.target.value);
+                              refresh();
+                            }}
+                            className="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white"
+                            aria-label="انقله لنوع تاني"
+                          >
+                            {EXPENSE_GROUPS.map((x) => (
+                              <option key={x.key} value={x.key}>
+                                {x.label}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={item.own_fund ? "fund" : item.counts_as_commission ? "commission" : "normal"}
+                            onChange={(e) => handleMode(item, e.target.value)}
+                            className="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white"
+                          >
+                            <option value="normal">مصروف عادي</option>
+                            <option value="commission">يتحسب في كوميشن {person()}</option>
+                            <option value="fund">خزنة لوحدها</option>
+                          </select>
+                          <button onClick={() => handleDelete(item.id)} className="text-xs text-rose-500 hover:text-rose-700 font-semibold">
+                            حذف
+                          </button>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              <div className="flex items-center gap-4">
-                <select
-                  value={item.own_fund ? "fund" : item.counts_as_commission ? "commission" : "normal"}
-                  onChange={(e) => handleMode(item, e.target.value)}
-                  className="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white"
-                >
-                  <option value="normal">مصروف عادي</option>
-                  <option value="commission">يتحسب في كوميشن {person()}</option>
-                  <option value="fund">خزنة لوحدها</option>
-                </select>
-                <button
-                  onClick={() => handleDelete(item.id)}
-                  className="text-xs text-rose-500 hover:text-rose-700 font-semibold"
-                >
-                  حذف
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </div>
       )}
     </div>
   );

@@ -54,7 +54,7 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function RevealPassword({ onOk, onClose }: { onOk: () => void; onClose: () => void }) {
+export function RevealPassword({ onOk, onClose }: { onOk: () => void; onClose: () => void }) {
   const [pw, setPw] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

@@ -8,7 +8,7 @@ module.exports = function register(db, ipcMain, shared) {
   ipcMain.handle("monthlyExpenses:list", (_e, { equipment_id, month }) =>
     db
       .prepare(
-        `SELECT me.*, ec.name AS category_name,
+        `SELECT me.*, ec.name AS category_name, COALESCE(ec.grp, 'petty') AS category_grp,
                 COALESCE(me.paid_amount, me.amount) + COALESCE((SELECT SUM(amount) FROM expense_payments WHERE expense_id = me.id), 0) AS paid_total,
                 (SELECT SUM(amount) FROM transfer_fees WHERE src = 'monthly_expenses' AND src_id = me.id) AS transfer_fee
          FROM monthly_expenses me
@@ -45,7 +45,7 @@ module.exports = function register(db, ipcMain, shared) {
       });
     const created = db
       .prepare(
-        `SELECT me.*, ec.name AS category_name FROM monthly_expenses me
+        `SELECT me.*, ec.name AS category_name, COALESCE(ec.grp, 'petty') AS category_grp FROM monthly_expenses me
          LEFT JOIN expense_categories ec ON ec.id = me.category_id WHERE me.id = ?`
       )
       .get(info.lastInsertRowid);

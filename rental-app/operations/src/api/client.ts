@@ -331,8 +331,9 @@ export const contractorsApi = {
 
 export const expenseCategoriesApi = {
   list: (): Promise<ExpenseCategory[]> => invoke("expenseCategories:list"),
-  create: (name: string, counts_as_commission = false, own_fund = false): Promise<ExpenseCategory> =>
-    invoke("expenseCategories:create", { name, counts_as_commission, own_fund }),
+  create: (name: string, counts_as_commission = false, own_fund = false, grp?: string): Promise<ExpenseCategory> =>
+    invoke("expenseCategories:create", { name, counts_as_commission, own_fund, grp }),
+  setGroup: (id: number, grp: string) => invoke("expenseCategories:setGroup", { id, grp }),
   update: (id: number, name: string, counts_as_commission: boolean, own_fund = false): Promise<ExpenseCategory> =>
     invoke("expenseCategories:update", { id, name, counts_as_commission, own_fund }),
   remove: (id: number): Promise<void> => invoke("expenseCategories:delete", { id }),
@@ -753,6 +754,53 @@ export interface GoldSummary {
   loanGain: number;
   saveGain: number;
 }
+export interface TableRow {
+  month: string;
+  site: number;
+  market: number;
+  income: number;
+  groups: Record<string, number>;
+  expenses: number;
+  net: number;
+  commission: number;
+  netWith: number;
+}
+export interface EquipmentTableData {
+  equipment: { id: number; name: string };
+  groups: { key: string; label: string }[];
+  rows: TableRow[];
+  totals: Omit<TableRow, "month">;
+  shares: { id: number; name: string; percentage: number }[];
+}
+export interface PartnerTableData {
+  partner: { id: number; name: string };
+  equipment: { id: number; name: string; percentage: number; table: EquipmentTableData }[];
+  rows: { month: string; by: Record<number, number>; total: number }[];
+  totals: { by: Record<number, number>; total: number };
+}
+export const tablesApi = {
+  equipment: (equipment_id: number, months: string[]): Promise<EquipmentTableData> => invoke("tables:equipment", { equipment_id, months }),
+  partner: (partner_id: number, months: string[]): Promise<PartnerTableData> => invoke("tables:partner", { partner_id, months }),
+};
+
+export interface StoreStock { item: string; unit: string | null; bought: number; out: number; left: number; avg: number; value: number; locations: string[]; last: string | null }
+export interface StorePurchase { id: number; date: string; item: string; qty: number; unit: string | null; unit_price: number; bought_by: string | null; location: string | null; supplier: string | null; method: string | null; note: string | null }
+export interface StoreMove { id: number; date: string; item: string; qty: number; kind: string; equipment_id: number | null; equipment_name: string | null; holder: string | null; note: string | null }
+export interface CustodyItem { id: number; holder: string; item: string; qty: number; date: string; value: number | null; note: string | null; returned_at: string | null; from_store: number }
+export const storeApi = {
+  summary: (): Promise<{ stock: StoreStock[]; purchases: StorePurchase[]; moves: StoreMove[] }> => invoke("store:summary"),
+  buy: (p: Partial<StorePurchase>) => invoke("store:buy", p),
+  deletePurchase: (id: number) => invoke("store:deletePurchase", { id }),
+  issue: (p: { item: string; qty: number; date: string; kind: "equipment" | "custody" | "other"; equipment_id?: number; category_id?: number | null; holder?: string; note?: string }) => invoke("store:issue", p),
+  deleteMove: (id: number) => invoke("store:deleteMove", { id }),
+};
+export const custodyItemsApi = {
+  list: (): Promise<CustodyItem[]> => invoke("custodyItems:list"),
+  create: (p: Partial<CustodyItem>) => invoke("custodyItems:create", p),
+  giveBack: (id: number, date?: string) => invoke("custodyItems:return", { id, date }),
+  remove: (id: number) => invoke("custodyItems:delete", { id }),
+};
+
 export const orderApi = {
   save: (table: string, ids: number[]) => invoke("order:save", { table, ids }),
 };

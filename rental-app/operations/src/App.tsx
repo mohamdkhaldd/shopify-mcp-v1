@@ -15,6 +15,7 @@ import Suppliers from "./pages/Suppliers";
 import Reports from "./pages/Reports";
 import Activity from "./pages/Activity";
 import Custody from "./pages/Custody";
+import Store from "./pages/Store";
 import Car from "./pages/Car";
 import Obligations from "./pages/Obligations";
 import Tax from "./pages/Tax";
@@ -123,6 +124,7 @@ export default function App() {
           {active === "reports" && <Reports />}
           {active === "activity" && <Activity />}
           {active === "custody" && <Custody />}
+          {active === "store" && <Store />}
           {active === "car" && <Car />}
           {active === "obligations" && <Obligations />}
           {active === "tax" && <Tax />}

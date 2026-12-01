@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { setupOperationsDatabase } from "../electron/operationsDb";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const makeShared = require("../operations/electron/shared.js");
-const sections = ["dailyLogs", "treasury", "hassanWorkers", "dashboard", "dues", "tax", "certificates", "gold"].map((n) => require(`../operations/electron/handlers/${n}.js`));
+const sections = ["dailyLogs", "treasury", "hassanWorkers", "dashboard", "dues", "tax", "certificates", "gold", "equipmentProfit", "expenseCategories", "order", "tables"].map((n) => require(`../operations/electron/handlers/${n}.js`));
 
 // شاشات التشغيل بتنادي على الدوال دي بنفس الأسماء (ipcMain.handle)
 function ops() {
@@ -310,5 +310,86 @@ describe("دهب صاحب الكوميشن من خزنة الشركة", () => {
     call("treasury:movementUpdate", { src: "hassan_gold", src_id: buy.src_id, date: "2026-03-01", amount: 48000, account: "cash" });
     expect(db.prepare("SELECT price FROM hassan_gold WHERE id = ?").get(buy.src_id)).toEqual({ price: 4800 });
     expect(call("hassan:cashStatus", {}).hassan).toBe(-52000);
+  });
+});
+
+describe("التشغيل: المصروفات على ٦ أنواع", () => {
+  it("البنود بتتحط تحت نوعها، والمعدة بتطلع كل نوع وإجماليه، ومرتب السائق تحت «سائق»", () => {
+    const { db, call } = ops();
+    const oil = call("expenseCategories:create", { name: "زيت موتور" });
+    const tire = call("expenseCategories:create", { name: "كاوتش" });
+    const cam = call("expenseCategories:create", { name: "كاميرا", grp: "development" });
+    expect([oil.grp, tire.grp, cam.grp]).toEqual(["maintenance", "breakdown", "development"]);
+    call("expenseCategories:setGroup", { id: tire.id, grp: "petty" });
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
+    const add = db.prepare("INSERT INTO monthly_expenses (equipment_id, month, date, category_id, amount, payment_method) VALUES (1, '2026-12', '2026-12-03', ?, ?, 'cash')");
+    add.run(oil.id, 1000); add.run(oil.id, 500); add.run(tire.id, 800); add.run(cam.id, 2000);
+    const s = call("equipment:summary", { equipment_id: 1, month: "2026-12" });
+    const { groupTotals } = require("../operations/electron/expenseGroups.js");
+    const g = groupTotals(db, 1, "2026-12", 3000);
+    const by = Object.fromEntries(g.groups.map((x: { key: string; amount: number }) => [x.key, x.amount]));
+    expect(by).toMatchObject({ maintenance: 1500, petty: 800, development: 2000, driver: 3000, admin: 0, breakdown: 0 });
+    expect(g.total).toBe(7300);
+    expect(s.expenseGroups.find((x: { key: string }) => x.key === "maintenance")).toMatchObject({ amount: 1500, items: [{ label: "زيت موتور", amount: 1500 }] });
+    expect(s.expenseTotal).toBe(s.expenseGroups.reduce((t: number, x: { amount: number }) => t + x.amount, 0));
+  });
+
+  it("الترتيب بإيدك بيتحفظ وبيظهر بيه في كل مكان", () => {
+    const { db, call } = ops();
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'أ لودر'), (2, 'ب حفار'), (3, 'ج ونش')").run();
+    call("order:save", { table: "equipment", ids: [3, 1, 2] });
+    expect(db.prepare("SELECT name FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all().map((r: any) => r.name)).toEqual(["ج ونش", "أ لودر", "ب حفار"]);
+    expect(() => call("order:save", { table: "licenses", ids: [1] })).toThrow();
+  });
+});
+
+describe("التشغيل: الجداول", () => {
+  it("جدول المعدة شهر بشهر من غير كوميشن، والكوميشن لوحده، وجدول الشريك نصيبه من كل معدة", () => {
+    const { db, call } = ops();
+    db.prepare("INSERT INTO partners (id, name, opening_balance) VALUES (1, 'سامي', 0)").run();
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر'), (2, 'حفار')").run();
+    db.prepare("INSERT INTO equipment_partner_shares (equipment_id, partner_id, percentage) VALUES (1, 1, 50), (2, 1, 25)").run();
+    const log = (e: number, d: string, role: string, rate: number) => call("dailyLogs:upsert", { equipment_id: e, date: d, role, shift_label: "", person_name: role === "contractor" ? "النور" : "", actual_hours: 8, base_hours: 8, day_rate: rate });
+    log(1, "2026-10-02", "driver", 3000); log(1, "2026-10-02", "contractor", 3600);
+    log(1, "2026-11-02", "driver", 5000);
+    log(2, "2026-11-03", "driver", 8000);
+    const oil = call("expenseCategories:create", { name: "زيت" });
+    db.prepare("INSERT INTO monthly_expenses (equipment_id, month, date, category_id, amount, payment_method) VALUES (1, '2026-11', '2026-11-05', ?, 1000, 'cash')").run(oil.id);
+    const t = call("tables:equipment", { equipment_id: 1, months: ["2026-10", "2026-11"] });
+    expect(t.rows[0]).toMatchObject({ month: "2026-10", site: 3000, income: 3000, net: 3000, commission: 600, netWith: 3600 });
+    expect(t.rows[1]).toMatchObject({ site: 5000, expenses: 1000, net: 4000, commission: 0 });
+    expect(t.rows[1].groups.maintenance).toBe(1000);
+    expect(t.totals).toMatchObject({ income: 8000, expenses: 1000, net: 7000 });
+    const p = call("tables:partner", { partner_id: 1, months: ["2026-10", "2026-11"] });
+    expect(p.rows[1].by).toEqual({ 1: 2000, 2: 2000 });
+    expect(p.totals.total).toBe(1500 + 2000 + 2000);
+    expect(p.equipment.map((e: { name: string }) => e.name)).toEqual(["حفار", "لودر"]);
+  });
+});
+
+describe("التشغيل: المخزن والعهد العينية", () => {
+  it("الشرا من الخزنة، الصرف على معدة مصروف من غير خزنة، والعهدة بترجع المخزن", () => {
+    const { db, call } = ops();
+    const h: Record<string, (e: unknown, a: unknown) => any> = {};
+    require("../operations/electron/handlers/store.js")(db, { handle: (c: string, f: (e: unknown, a: unknown) => any) => (h[c] = f) });
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
+    h["store:buy"](null, { date: "2026-12-01", item: "زيت 15W40", qty: 10, unit: "لتر", unit_price: 100, method: "cash", bought_by: "أحمد", location: "المخزن" });
+    h["store:buy"](null, { date: "2026-12-05", item: "زيت 15W40", qty: 10, unit: "لتر", unit_price: 120, method: "cash" });
+    let s = h["store:summary"](null, {});
+    expect(s.stock[0]).toMatchObject({ item: "زيت 15W40", left: 20, avg: 110, value: 2200 });
+    expect(call("treasury:monthMovements", { month: "2026-12" }).filter((m: { src: string }) => m.src === "store_purchases").reduce((t: number, m: { amount: number }) => t + m.amount, 0)).toBe(2200);
+    h["store:issue"](null, { item: "زيت 15W40", qty: 5, date: "2026-12-06", kind: "equipment", equipment_id: 1 });
+    const exp = db.prepare("SELECT * FROM monthly_expenses").get() as any;
+    expect(exp).toMatchObject({ amount: 550, payment_method: "store", month: "2026-12" });
+    // مش طالع من الخزنة تاني
+    expect(call("treasury:monthMovements", { month: "2026-12" }).some((m: { src: string }) => m.src === "monthly_expenses")).toBe(false);
+    expect(() => h["store:issue"](null, { item: "زيت 15W40", qty: 50, kind: "other" })).toThrow(/فاضل/);
+    h["store:issue"](null, { item: "زيت 15W40", qty: 2, kind: "custody", holder: "المكنيكي" });
+    s = h["store:summary"](null, {});
+    expect(s.stock[0].left).toBe(13);
+    const ci = h["custodyItems:list"](null, {})[0];
+    expect(ci).toMatchObject({ holder: "المكنيكي", from_store: 1 });
+    h["custodyItems:return"](null, { id: ci.id });
+    expect(h["store:summary"](null, {}).stock[0].left).toBe(15);
   });
 });

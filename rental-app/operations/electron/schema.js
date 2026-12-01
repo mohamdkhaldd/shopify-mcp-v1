@@ -586,6 +586,52 @@ function setupDatabase(db, { seed = true } = {}) {
   // دفعة المقاول "عن شهر كذا" (فاضي = تسدد الأقدم الأول).
   const contractorPayCols = db.prepare("PRAGMA table_info(contractor_payments)").all().map((c) => c.name);
   if (!contractorPayCols.includes("for_month")) db.exec("ALTER TABLE contractor_payments ADD COLUMN for_month TEXT");
+  // المخزن: حاجات اتشرت ومتخزنة (مين اشتراها وشايلها فين)، وبتطلع منه على
+  // معدة (مصروف عليها) أو عهدة عينية لحد. العهد العينية: عدة/أدوات مع حد.
+  db.exec(`CREATE TABLE IF NOT EXISTS store_purchases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    item TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit TEXT,
+    unit_price REAL NOT NULL DEFAULT 0,
+    bought_by TEXT,
+    location TEXT,
+    supplier TEXT,
+    method TEXT,
+    note TEXT
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS store_moves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    item TEXT NOT NULL,
+    qty REAL NOT NULL,
+    kind TEXT NOT NULL,
+    equipment_id INTEGER REFERENCES equipment(id) ON DELETE SET NULL,
+    expense_id INTEGER REFERENCES monthly_expenses(id) ON DELETE SET NULL,
+    custody_item_id INTEGER,
+    note TEXT
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS custody_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    holder TEXT NOT NULL,
+    item TEXT NOT NULL,
+    qty REAL NOT NULL DEFAULT 1,
+    date TEXT NOT NULL,
+    value REAL,
+    note TEXT,
+    returned_at TEXT,
+    from_store INTEGER NOT NULL DEFAULT 0
+  )`);
+  // بند المصروف تحت أنهي نوع عام (إدارية، سائق، أعطال، نثريات، صيانة دورية، تطوير)
+  if (!db.prepare("PRAGMA table_info(expense_categories)").all().some((c) => c.name === "grp")) {
+    db.exec("ALTER TABLE expense_categories ADD COLUMN grp TEXT");
+  }
+  {
+    const { guessGroup } = require("./expenseGroups");
+    const set = db.prepare("UPDATE expense_categories SET grp = ? WHERE id = ?");
+    for (const c of db.prepare("SELECT id, name FROM expense_categories WHERE grp IS NULL").all()) set.run(guessGroup(c.name), c.id);
+  }
   // ترتيب بإيدك (السواقين، المقاولين، الشركاء، المعدات) — بتشدها وتحطها مكانها
   for (const t of ["employees", "contractors", "partners", "equipment"]) {
     if (!db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === "sort_order")) db.exec(`ALTER TABLE ${t} ADD COLUMN sort_order INTEGER`);

@@ -339,6 +339,11 @@ module.exports = function makeShared(db) {
         });
       });
 
+    // المخزن: الحاجات اللي اتشرت واتخزنت
+    db.prepare("SELECT id, date, item, qty, unit, unit_price FROM store_purchases WHERE method = ?")
+      .all(account)
+      .forEach((r) => add(r.date, "out", `مخزن: شرا ${r.item} × ${r.qty}${r.unit ? ` ${r.unit}` : ""}`, Math.round(r.qty * r.unit_price * 100) / 100, { src: "store_purchases", src_id: r.id }));
+
     db.prepare("SELECT id, date, amount, holder FROM custodies WHERE method = ?")
       .all(account)
       .forEach((r) => add(r.date, "out", `عهدة لـ ${r.holder}`, r.amount, { src: "custodies", src_id: r.id }));

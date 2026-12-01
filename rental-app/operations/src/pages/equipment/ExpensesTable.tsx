@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
+import { groupLabel } from "../../utils/expenseGroups";
+import CategoryPicker from "../../components/CategoryPicker";
 import EditRowButton from "../../components/EditRowButton";
 import { equipmentApi, expenseCategoriesApi, monthlyExpensesApi } from "../../api/client";
 import { DriverSalaryBreakdownRow, ExpenseCategory, MonthlyExpense } from "../../api/types";
@@ -116,18 +118,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
         </div>
         <div>
           <label className="block text-xs text-slate-400 mb-1">نوع المصروف</label>
-          <select
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
-            className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-          >
-            <option value="">اختر</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="block text-xs text-slate-400 mb-1">القيمة كاملة</label>
@@ -242,7 +233,9 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
               {driverSalaryBreakdown.map((d) => (
                 <tr key={d.name} className="border-b border-slate-50 last:border-0 bg-slate-50/60">
                   <td className="py-2 text-slate-400">—</td>
-                  <td className="py-2 font-semibold text-slate-700">مرتب سائق: {d.name}</td>
+                  <td className="py-2 font-semibold text-slate-700">
+                    <span className="text-xs text-slate-400 font-normal">سائق ← </span>مرتب سائق: {d.name}
+                  </td>
                   <td className="py-2 text-slate-600">{formatEGP(d.amount)}</td>
                   <td className="py-2 text-slate-400">—</td>
                   <td className="py-2 text-slate-400">—</td>
@@ -252,7 +245,10 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
               {expenses.map((exp) => (
                 <tr key={exp.id} className="border-b border-slate-50 last:border-0">
                   <td className="py-2 text-slate-500">{exp.date ?? "—"}</td>
-                  <td className="py-2 font-semibold text-slate-700">{exp.category_name ?? "—"}</td>
+                  <td className="py-2 font-semibold text-slate-700">
+                    <span className="text-xs text-slate-400 font-normal">{groupLabel(exp.category_grp)} ← </span>
+                    {exp.category_name ?? "—"}
+                  </td>
                   <td className="py-2 text-slate-600 whitespace-nowrap">
                     {formatEGP(exp.amount)}
                     {(exp.transfer_fee ?? 0) > 0 && (

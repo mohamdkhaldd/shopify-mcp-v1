@@ -1,8 +1,10 @@
 import { FormEvent, useEffect, useState } from "react";
+import CategoryPicker from "../components/CategoryPicker";
 import { ask } from "../components/Dialogs";
+import Icon from "../components/Icon";
 import PrintButton from "../components/PrintButton";
 import { PrintHeader, PrintSignoff } from "../components/PrintSignoff";
-import { contractorsApi, custodyApi, employeesApi, equipmentApi, expenseCategoriesApi, partnersApi, suppliersApi } from "../api/client";
+import { CustodyItem, custodyItemsApi, contractorsApi, custodyApi, employeesApi, equipmentApi, expenseCategoriesApi, partnersApi, suppliersApi } from "../api/client";
 import { Custody as CustodyRow, CustodyStatement, CustodyTarget, Driver, Equipment, ExpenseCategory } from "../api/types";
 import { formatEGP } from "../utils/format";
 import { PAYMENT_METHODS, paymentMethodLabel } from "../utils/paymentMethods";
@@ -306,14 +308,7 @@ function CustodyPanel({
                       </option>
                     ))}
                   </select>
-                  <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={inputCls}>
-                    <option value="">نوع المصروف</option>
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
+                  <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} className={inputCls} />
                 </>
               )}
               {target === "supplier" && (
@@ -407,7 +402,7 @@ function CustodyPanel({
 }
 
 // صفحة العهد: بتسلّم عهدة لشخص (طالعة من الخزنة)، وهو بيصرف منها.
-export default function Custody() {
+function MoneyCustody() {
   const [list, setList] = useState<CustodyRow[]>([]);
   const [openId, setOpenId] = useState<number | null>(null);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -647,6 +642,138 @@ export default function Custody() {
             }}
           />
         </div>
+      )}
+    </div>
+  );
+}
+
+// العهد: مادية (فلوس — زي ما كانت) وعينية (عدة/أدوات مع حد: مفتاح، شاكوش…).
+export default function Custody() {
+  const [tab, setTab] = useState<"money" | "items">("money");
+  return (
+    <div className="space-y-4">
+      <div className="no-print flex gap-2">
+        {(
+          [
+            ["money", "عهد مادية (فلوس)"],
+            ["items", "عهد عينية (عدة وأدوات)"],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-primary text-white" : "bg-white text-slate-600 shadow-card"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "money" ? <MoneyCustody /> : <ItemCustody />}
+    </div>
+  );
+}
+
+function ItemCustody() {
+  const [list, setList] = useState<CustodyItem[]>([]);
+  const [f, setF] = useState({ holder: "", item: "", qty: "1", date: todayISO(), value: "", note: "" });
+  const [error, setError] = useState("");
+  const refresh = () => custodyItemsApi.list().then(setList);
+  useEffect(() => {
+    refresh();
+  }, []);
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    try {
+      await custodyItemsApi.create({ holder: f.holder, item: f.item, qty: Number(f.qty) || 1, date: f.date, value: f.value ? Number(f.value) : null, note: f.note });
+      setF({ ...f, item: "", qty: "1", value: "", note: "" });
+      refresh();
+    } catch (x) {
+      setError((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+    }
+  }
+  const open = list.filter((x) => !x.returned_at);
+  const byHolder = new Map<string, CustodyItem[]>();
+  for (const x of open) byHolder.set(x.holder, [...(byHolder.get(x.holder) ?? []), x]);
+  const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white";
+  return (
+    <div className="space-y-4">
+      <div>
+        <h1 className="text-2xl font-extrabold text-slate-900">العهد العينية</h1>
+        <p className="text-sm text-slate-500 mt-1">عدة وأدوات مع الناس (مفتاح، شاكوش، عدة لحام…). مالهاش دعوة بالخزنة. لو طلعت من المخزن بترجع له لما تدوس «رجعت».</p>
+      </div>
+      <form onSubmit={add} className="no-print bg-white rounded-card shadow-card p-4 flex flex-wrap items-end gap-2">
+        <input value={f.holder} onChange={(e) => setF({ ...f, holder: e.target.value })} placeholder="مع مين" className={cls} />
+        <input value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} placeholder="إيه (زي: شنطة عدة)" className={cls} />
+        <input type="number" min="0" step="any" value={f.qty} onChange={(e) => setF({ ...f, qty: e.target.value })} placeholder="العدد" className={`${cls} w-20`} />
+        <input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={cls} />
+        <input type="number" min="0" step="any" value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} placeholder="قيمتها (اختياري)" className={`${cls} w-36`} />
+        <input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="ملاحظة" className={cls} />
+        <button type="submit" disabled={!f.holder.trim() || !f.item.trim()} className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-bold disabled:opacity-50">
+          سجّل
+        </button>
+        {error && <div className="w-full text-sm text-rose-600 font-semibold">{error}</div>}
+      </form>
+      {byHolder.size === 0 ? (
+        <div className="bg-white rounded-card shadow-card p-8 text-center text-sm text-slate-400">مفيش عهد عينية مع حد دلوقتي.</div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {[...byHolder].map(([holder, items]) => (
+            <div key={holder} className="bg-white rounded-card shadow-card p-4">
+              <div className="flex items-center justify-between mb-2">
+                <b className="text-slate-800">{holder}</b>
+                <span className="text-xs text-slate-400">{items.length} حاجة</span>
+              </div>
+              <ul className="divide-y divide-slate-100">
+                {items.map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                    <span>
+                      <b>{x.item}</b> × {x.qty}
+                      <span className="text-xs text-slate-400">
+                        {" "}— من {x.date}
+                        {x.value ? ` — قيمتها ${formatEGP(x.value)}` : ""}
+                        {x.from_store ? " — من المخزن" : ""}
+                        {x.note ? ` — ${x.note}` : ""}
+                      </span>
+                    </span>
+                    <span className="no-print flex gap-2">
+                      <button
+                        onClick={async () => {
+                          await custodyItemsApi.giveBack(x.id);
+                          refresh();
+                        }}
+                        className="rounded-lg bg-primary-light text-primary-dark px-3 py-1 text-xs font-bold"
+                      >
+                        رجعت
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!(await ask(`تمسح «${x.item}» من عهدة ${holder}؟`))) return;
+                          await custodyItemsApi.remove(x.id);
+                          refresh();
+                        }}
+                        className="text-rose-500"
+                        aria-label="امسح"
+                      >
+                        <Icon name="trash" className="w-4 h-4" />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+      {list.some((x) => x.returned_at) && (
+        <details className="bg-white rounded-card shadow-card p-4 text-sm">
+          <summary className="cursor-pointer font-semibold text-slate-600">اللي رجع ({list.filter((x) => x.returned_at).length})</summary>
+          <ul className="mt-2 space-y-1 text-slate-500">
+            {list
+              .filter((x) => x.returned_at)
+              .map((x) => (
+                <li key={x.id}>
+                  {x.holder}: {x.item} × {x.qty} — من {x.date} ورجعت {x.returned_at}
+                </li>
+              ))}
+          </ul>
+        </details>
       )}
     </div>
   );

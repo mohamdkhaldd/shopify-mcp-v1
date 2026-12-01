@@ -31,10 +31,10 @@ export default function ProfitSummary({ equipmentId, month, refreshKey }: Profit
           </div>
         </div>
         <div className="bg-white rounded-card shadow-card p-5">
-          <div className="text-sm text-slate-500 font-semibold">إجمالي المصروفات</div>
+          <div className="text-sm text-slate-500 font-semibold">المصروفات الكلية</div>
           <div className="mt-2 text-xl font-extrabold text-rose-600">{formatEGP(summary.expenseTotal)}</div>
           <div className="mt-1 text-xs text-slate-400">
-            مرتب السائق: {formatEGP(summary.driverSalaryExpense)} — مصروفات تانية: {formatEGP(summary.manualExpenseTotal)}
+            {(summary.expenseGroups ?? []).filter((g) => g.amount).map((g) => `${g.label} ${formatEGP(g.amount)}`).join(" — ") || "مفيش مصروفات"}
           </div>
         </div>
         <div className="bg-white rounded-card shadow-card p-5">
@@ -42,6 +42,35 @@ export default function ProfitSummary({ equipmentId, month, refreshKey }: Profit
           <div className={`mt-2 text-xl font-extrabold ${summary.netProfit >= 0 ? "text-primary" : "text-rose-600"}`}>
             {formatEGP(summary.netProfit)}
           </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-card shadow-card p-5">
+        <h2 className="font-bold text-slate-800 mb-1">المصروفات متقسمة</h2>
+        <p className="text-xs text-slate-400 mb-3">كل نوع وتحته بنوده، والإجمالي في الآخر = المصروفات الكلية اللي بتتخصم من تشغيل المعدة.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          {(summary.expenseGroups ?? []).map((g) => (
+            <div key={g.key} className="rounded-xl border border-slate-200 p-3">
+              <div className="flex items-center justify-between">
+                <b className="text-sm text-slate-800">{g.label}</b>
+                <b className={`text-sm ${g.amount ? "text-slate-900" : "text-slate-300"}`}>{formatEGP(g.amount)}</b>
+              </div>
+              {g.items.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5">
+                  {g.items.map((x) => (
+                    <li key={x.label} className="flex justify-between text-xs text-slate-500">
+                      <span>{x.label}</span>
+                      <span>{formatEGP(x.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex justify-between rounded-xl bg-slate-50 px-3 py-2.5 font-extrabold text-slate-900">
+          <span>المصروفات الكلية</span>
+          <span>{formatEGP(summary.expenseTotal)}</span>
         </div>
       </div>
 

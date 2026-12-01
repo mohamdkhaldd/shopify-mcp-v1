@@ -9,6 +9,8 @@ const { pushToCloud } = require("./sync");
 const SECTIONS = [
   require("./handlers/partners"),
   require("./handlers/order"),
+  require("./handlers/tables"),
+  require("./handlers/store"),
   require("./handlers/employees"),
   require("./handlers/contractors"),
   require("./handlers/expenseCategories"),

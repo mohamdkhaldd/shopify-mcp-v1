@@ -11,8 +11,9 @@ import { currentMonthKey, elapsedDaysInMonth, monthLabel } from "../utils/months
 import { useTheme } from "../theme";
 import { formatEGP } from "../utils/format";
 import { person } from "../person";
+import Tables from "./Tables";
 
-export default function Reports() {
+function MonthlyReportView() {
   const [month, setMonth] = useState(currentMonthKey());
   const [report, setReport] = useState<MonthlyReport | null>(null);
   const { theme } = useTheme();
@@ -178,6 +179,32 @@ export default function Reports() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// التقارير: التقرير الشهري، والجداول (ملخص المعدة شهر بشهر وجدول الشريك).
+export default function Reports() {
+  const [tab, setTab] = useState<"monthly" | "tables">("monthly");
+  return (
+    <div className="space-y-4">
+      <div className="no-print flex gap-2">
+        {(
+          [
+            ["monthly", "التقرير الشهري"],
+            ["tables", "الجداول"],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-primary text-white" : "bg-white text-slate-600 shadow-card hover:bg-slate-50"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "monthly" ? <MonthlyReportView /> : <Tables />}
     </div>
   );
 }

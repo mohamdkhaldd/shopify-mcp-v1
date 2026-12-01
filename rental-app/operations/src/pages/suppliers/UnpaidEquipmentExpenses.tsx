@@ -1,4 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
+import CategoryPicker from "../../components/CategoryPicker";
+import { ExpenseCategory } from "../../api/types";
 import { ask } from "../../components/Dialogs";
 import Modal from "../../components/Modal";
 import MonthPicker from "../../components/equipment/MonthPicker";
@@ -96,7 +98,7 @@ function PayModal({ expense, onClose, onDone }: { expense: PayableExpense; onClo
 // والخزنة بيتخصم منها اللي اتدفع بس، والباقي بيفضل آجل للمورد هنا.
 function PartialExpenseForm({ onSaved }: { onSaved: () => void }) {
   const [equipment, setEquipment] = useState<{ id: number; name: string }[]>([]);
-  const [categories, setCategories] = useState<{ id: number; name: string }[]>([]);
+  const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [suppliers, setSuppliers] = useState<string[]>([]);
   const [payee, setPayee] = useState("");
   const [equipmentId, setEquipmentId] = useState("");
@@ -167,14 +169,7 @@ function PartialExpenseForm({ onSaved }: { onSaved: () => void }) {
         </div>
         <div>
           <label className="block text-xs text-slate-400 mb-1">البند</label>
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={cls}>
-            <option value="">—</option>
-            {categories.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
+          <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} className={cls} />
         </div>
         <div>
           <label className="block text-xs text-slate-400 mb-1">التاريخ</label>

@@ -160,31 +160,19 @@ function OnePage({ equipment, month, onReady }: { equipment: Equipment; month: s
             <b className="text-[13px]">المصروفات</b>
             <table className="w-full text-[11px] mt-1">
               <tbody>
-                {s.driverSalaryBreakdown.map((x) => (
-                  <tr key={`s-${x.name}`}>
-                    <td className={td}>مرتب السائق — {x.name}</td>
-                    <td className={`${td} text-end font-semibold`}>{n(x.amount)}</td>
-                  </tr>
-                ))}
-                {d.expenses.map((e) => (
-                  <tr key={e.id}>
+                {(s.expenseGroups ?? []).map((g) => (
+                  <tr key={g.key} className={g.amount ? "" : "text-slate-300"}>
                     <td className={td}>
-                      {(e.date ?? "").slice(8, 10) && <span className="text-slate-400">{e.date!.slice(8, 10)}/{e.date!.slice(5, 7)} </span>}
-                      {e.category_name ?? "مصروف"}
-                      {e.note || e.payee ? <span className="text-slate-500"> — {[e.note, e.payee].filter(Boolean).join(" — ")}</span> : ""}
+                      <b>{g.label}</b>
+                      {g.items.length > 0 && <span className="text-slate-500"> — {g.items.map((x) => `${x.label} ${n(x.amount)}`).join("، ")}</span>}
                     </td>
-                    <td className={`${td} text-end font-semibold`}>{n(e.amount)}</td>
+                    <td className={`${td} text-end font-semibold`}>{n(g.amount)}</td>
                   </tr>
                 ))}
-                {!s.driverSalaryBreakdown.length && !d.expenses.length && (
-                  <tr>
-                    <td className="py-2 text-slate-400">مفيش مصروفات</td>
-                  </tr>
-                )}
               </tbody>
               <tfoot>
                 <tr className="font-extrabold">
-                  <td className="pt-1.5">الإجمالي</td>
+                  <td className="pt-1.5">المصروفات الكلية</td>
                   <td className="pt-1.5 text-end">{n(s.expenseTotal)}</td>
                 </tr>
               </tfoot>

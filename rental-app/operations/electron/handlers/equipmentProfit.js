@@ -38,7 +38,9 @@ module.exports = function register(db, ipcMain, shared) {
       amount: (netProfit * s.percentage) / 100,
     }));
 
+    const { groups } = require("../expenseGroups").groupTotals(db, equipment_id, month, driverSalaryExpense);
     return {
+      expenseGroups: groups,
       driverIncome,
       marketIncome,
       income,

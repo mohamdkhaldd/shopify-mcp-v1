@@ -40,6 +40,8 @@ export interface ExpenseCategory {
   counts_as_commission: boolean;
   // "خزنة لوحدها" (المكنيكي، السكن) — مبيتحسبش في الكوميشن.
   own_fund?: boolean;
+  /** النوع العام: admin | driver | breakdown | petty | maintenance | development */
+  grp?: string | null;
 }
 
 export interface FundSummary {
@@ -91,6 +93,7 @@ export interface EquipmentShiftIncome {
 }
 
 export interface MonthlyExpense {
+  category_grp?: string | null;
   id: number;
   equipment_id: number;
   month: string;
@@ -125,6 +128,8 @@ export interface DriverSalaryBreakdownRow {
 }
 
 export interface EquipmentSummary {
+  /** المصروفات متقسمة على الـ ٦ أنواع العامة */
+  expenseGroups?: { key: string; label: string; amount: number; items: { label: string; amount: number }[] }[];
   driverIncome: number;
   marketIncome: number;
   income: number;
