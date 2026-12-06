@@ -47,7 +47,7 @@ export default function DashboardPeriods() {
         </div>
         <MonthPicker month={month} onChange={setMonth} />
       </div>
-      <Period p={data.monthly} tag="m" sub={`شهر ${monthLabel(month)}`} onDetail={setDetail} />
+      <Period p={data.monthly} tag="m" sub={`شهر ${monthLabel(month)}`} onDetail={setDetail} series={(data as Periods & { series?: Record<string, number[]> }).series} />
 
       <div className="pt-4 border-t border-slate-200/80">
         <h2 className="text-base font-semibold text-slate-900">سنة {year}</h2>
@@ -87,7 +87,7 @@ const DUES_ORDER = ["company", "drivers", "suppliers", "partners"];
 
 // الترتيب: عدد المعدات، الإيرادات، المصروفات، صافي الربح، وبعدين المستحقات
 // (للشركة، السواقين، الموردين، الشركاء).
-function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; sub: string; onDetail: (d: Detail) => void }) {
+function Period({ p, tag, sub, onDetail, series }: { p: DashboardPeriod; tag: string; sub: string; onDetail: (d: Detail) => void; series?: Record<string, number[]> }) {
   const open = (title: string, items: { label: string; amount: number }[], total: number) => onDetail({ title: `${title} — ${sub}`, items, total });
   const netWith = p.net.total + p.commission;
   const dues = [...p.dues].sort((a, b) => DUES_ORDER.indexOf(a.key) - DUES_ORDER.indexOf(b.key));
@@ -95,6 +95,7 @@ function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; su
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
       <KpiCard
         privacyId={`${tag}-eq`}
+        spark={series?.equipment}
         label="عدد المعدات"
         value={p.equipmentCount.toLocaleString("en-US")}
         icon="equipment"
@@ -102,6 +103,7 @@ function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; su
       />
       <KpiCard
         privacyId={`${tag}-gross`}
+        spark={series?.gross}
         label="الإيرادات"
         value={formatEGP(p.gross)}
         icon="trendUp"
@@ -121,6 +123,7 @@ function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; su
       />
       <KpiCard
         privacyId={`${tag}-exp`}
+        spark={series?.expenses}
         label="المصروفات"
         value={formatEGP(p.expenses.total)}
         icon="treasury"
@@ -129,6 +132,7 @@ function Period({ p, tag, sub, onDetail }: { p: DashboardPeriod; tag: string; su
       />
       <KpiCard
         privacyId={`${tag}-net`}
+        spark={series?.net}
         label="صافي الربح"
         hero={netWith >= 0}
         value={formatEGP(netWith)}

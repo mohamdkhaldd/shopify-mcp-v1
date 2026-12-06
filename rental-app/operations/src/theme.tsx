@@ -5,6 +5,7 @@ type Theme = "light" | "dark";
 const STORAGE_KEY = "al-bunyan-theme";
 
 export const ACCENTS = [
+  { id: "neon", label: "أخضر نيون", color: "#2fe28a" },
   { id: "sky", label: "لبني", color: "#0284c7" },
   { id: "blue", label: "أزرق", color: "#2f5bea" },
   { id: "green", label: "أخضر", color: "#138a5e" },
@@ -27,14 +28,15 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function getInitialTheme(): Theme {
-  return localStorage.getItem(STORAGE_KEY) === "dark" ? "dark" : "light";
+  // الشكل الجديد غامق — اللي اختار الفاتح بإيده يفضل فاتح
+  return localStorage.getItem(STORAGE_KEY) === "light" ? "light" : "dark";
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   const [accent, setAccent] = useState<Accent>(() => {
     const saved = localStorage.getItem(ACCENT_KEY);
-    return (ACCENTS.find((a) => a.id === saved)?.id ?? "sky") as Accent;
+    return (ACCENTS.find((a) => a.id === saved)?.id ?? "neon") as Accent;
   });
   useEffect(() => {
     document.documentElement.dataset.accent = accent;

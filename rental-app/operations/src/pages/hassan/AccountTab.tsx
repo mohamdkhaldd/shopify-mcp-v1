@@ -171,9 +171,9 @@ export default function AccountTab({ month }: { month: string }) {
 
 function Stat({ label, v, hero }: { label: string; v: number; hero?: boolean }) {
   return (
-    <div className={`rounded-card shadow-card p-4 ${hero ? "bg-primary text-white" : "bg-white"}`}>
+    <div className={`rounded-card shadow-card p-4 ${hero ? "kpi-hero bg-primary text-white" : "bg-white"}`}>
       <div className={`text-xs ${hero ? "text-white/80" : "text-slate-500"}`}>{label}</div>
-      <div className={`mt-1 text-xl font-extrabold ${hero ? "" : v < 0 ? "text-rose-600" : "text-slate-900"}`}>{formatEGP(v)}</div>
+      <div className={`mt-1 text-xl font-extrabold ${hero ? "text-white" : v < 0 ? "text-rose-600" : "text-slate-900"}`}>{formatEGP(v)}</div>
     </div>
   );
 }

@@ -19,7 +19,7 @@ export default {
         },
       },
       fontFamily: {
-        cairo: ["Readex Pro", "Cairo", "Segoe UI", "Tahoma", "sans-serif"],
+        cairo: ["Space Grotesk", "Readex Pro", "Cairo", "Segoe UI", "Tahoma", "sans-serif"],
       },
       borderRadius: {
         card: "14px",

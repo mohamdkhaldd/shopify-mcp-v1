@@ -1,3 +1,7 @@
+@import "@fontsource/space-grotesk/400.css";
+@import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
+@import "@fontsource/space-grotesk/700.css";
 @import "@fontsource/readex-pro/300.css";
 @import "@fontsource/readex-pro/400.css";
 @import "@fontsource/readex-pro/500.css";
@@ -26,6 +30,7 @@ body,
   --accent-dark: 3 105 161;
   --accent-light: 230 244 251;
 }
+:root[data-accent="neon"] { --accent: 47 226 138; --accent-dark: 28 190 112; --accent-light: 224 251 237; }
 :root[data-accent="blue"] { --accent: 47 91 234; --accent-dark: 31 68 196; --accent-light: 234 239 253; }
 :root[data-accent="green"] { --accent: 19 138 94; --accent-dark: 13 108 73; --accent-light: 228 244 237; }
 :root[data-accent="teal"] { --accent: 11 143 163; --accent-dark: 8 112 128; --accent-light: 226 243 246; }
@@ -319,4 +324,82 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: rgb(var
 tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="background"] {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+}
+
+
+/* ================= الشكل الغامق (نيون) =================
+   خلفية سودا فيها شبكة خفيفة ونور أخضر في الركن، كروت بحدود رفيعة، والكارت
+   المهم والرسومات بتنور باللون الأساسي. الطباعة مالهاش دعوة (screen بس). */
+@media screen {
+  .dark body {
+    background-color: #060908;
+    background-image:
+      radial-gradient(900px 520px at 0% -10%, rgb(var(--accent) / 0.16), transparent 60%),
+      radial-gradient(700px 400px at 100% 110%, rgb(var(--accent) / 0.06), transparent 60%),
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: auto, auto, 56px 56px, 56px 56px;
+    background-attachment: fixed;
+    color: #eaf2ed;
+  }
+  .dark .bg-white { background-color: #0c110f; }
+  .dark .bg-slate-50, .dark .bg-slate-100 { background-color: #111815; }
+  .dark .bg-slate-200 { background-color: #18211d; }
+  .dark .bg-slate-50\/60, .dark .bg-slate-50\/40 { background-color: rgba(17, 24, 21, 0.7); }
+  .dark .shadow-card {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 30px -18px rgba(0, 0, 0, 0.8);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 60%);
+  }
+  .dark .border-slate-50, .dark .border-slate-100 { border-color: #18211d; }
+  .dark .border-slate-200, .dark .border-slate-300, .dark .border-slate-400, .dark .border-slate-200\/70, .dark .border-slate-200\/80 { border-color: #223029; }
+  .dark .divide-slate-50 > :not([hidden]) ~ :not([hidden]), .dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .dark .divide-y > :not([hidden]) ~ :not([hidden]) { border-color: #18211d; }
+  .dark .bg-primary-light\/50 { background-color: rgb(var(--accent) / 0.08); }
+  .dark .bg-white\/80 { background-color: rgba(12, 17, 15, 0.8); }
+  .dark input, .dark select, .dark textarea { background-color: #0a0f0d; color: #eaf2ed; border-color: #223029; }
+  .dark .text-slate-900, .dark .text-slate-800 { color: #f2f7f4; }
+  .dark .text-slate-700 { color: #d3ddd7; }
+  .dark .text-slate-600 { color: #a9b6af; }
+  .dark .text-slate-500 { color: #85938b; }
+  .dark .text-slate-400, .dark .text-slate-300 { color: #63706a; }
+  .dark .text-primary, .dark .text-primary-dark, .dark .hover\:text-primary-dark:hover, .dark .hover\:text-primary:hover { color: rgb(var(--accent)); }
+  .dark .bg-primary-light { background-color: rgb(var(--accent) / 0.12); }
+  .dark .hover\:bg-primary-light:hover { background-color: rgb(var(--accent) / 0.16); }
+  .dark .hover\:bg-slate-50:hover, .dark .hover\:bg-slate-100:hover, .dark tbody tr:hover td { background-color: rgba(255, 255, 255, 0.03); }
+
+  /* الأزرار المليانة: أخضر منوّر والكلام غامق */
+  .dark .bg-primary { box-shadow: 0 0 0 1px rgb(var(--accent) / 0.6), 0 6px 24px -8px rgb(var(--accent) / 0.7); }
+  .dark .bg-primary.text-white, .dark .bg-primary .text-white { color: #03140b; }
+
+  /* الكارت المهم (صافي الربح): غامق بحدود بتنوّر */
+  .dark .kpi-hero {
+    background: linear-gradient(180deg, rgb(var(--accent) / 0.1), rgba(12, 17, 15, 0.95) 55%) !important;
+    color: #eaf2ed !important;
+    box-shadow: 0 0 0 1px rgb(var(--accent) / 0.55), 0 0 44px -10px rgb(var(--accent) / 0.55) !important;
+  }
+  .dark .kpi-hero .text-white { color: rgb(var(--accent)); text-shadow: 0 0 22px rgb(var(--accent) / 0.55); }
+  .dark .kpi-hero .text-white\/80, .dark .kpi-hero .text-white\/70, .dark .kpi-hero .text-white\/90 { color: #a9b6af; }
+  .dark .kpi-hero .bg-white\/15 { background-color: rgb(var(--accent) / 0.15); color: rgb(var(--accent)); }
+
+  /* ألوان الحالات على الغامق */
+  .dark .bg-emerald-50, .dark .bg-emerald-100 { background-color: rgba(47, 226, 138, 0.12); }
+  .dark .text-emerald-700, .dark .text-emerald-600 { color: #4ade9a; }
+  .dark .bg-amber-50, .dark .bg-amber-100 { background-color: rgba(251, 191, 36, 0.12); }
+  .dark .text-amber-700, .dark .text-amber-600 { color: #fbbf24; }
+  .dark .bg-rose-50, .dark .bg-rose-100 { background-color: rgba(244, 63, 94, 0.12); }
+  .dark .border-rose-200 { border-color: rgba(244, 63, 94, 0.35); }
+  .dark .bg-sky-50, .dark .bg-indigo-50, .dark .bg-violet-50 { background-color: rgba(56, 189, 248, 0.1); }
+
+  /* الرسومات: الخط بينوّر */
+  .dark .recharts-area-curve, .dark .recharts-line-curve { filter: drop-shadow(0 0 6px rgb(var(--accent) / 0.75)); }
+  .dark .recharts-bar-rectangle path { filter: drop-shadow(0 0 4px rgb(var(--accent) / 0.35)); }
+  .dark .recharts-cartesian-grid line { stroke: rgba(255, 255, 255, 0.05); }
+  .dark .recharts-text { fill: #63706a; }
+  .dark .spark path.l { filter: drop-shadow(0 0 4px rgb(var(--accent) / 0.8)); }
+
+  /* جداول المصروفات المتلونة: على الغامق بتبقى درجات خفيفة */
+  .dark tr.group-head { background-color: rgb(var(--accent) / 0.12) !important; color: rgb(var(--accent)) !important; }
+  .dark tr[style*="background"]:not(.group-head) { background-color: rgba(255, 255, 255, 0.025) !important; }
+
+  /* العناوين الصغيرة فوق الأرقام */
+  .dark .kpi-label { letter-spacing: 0.06em; }
 }

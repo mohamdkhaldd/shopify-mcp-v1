@@ -276,6 +276,13 @@ module.exports = function register(db, ipcMain, shared) {
     const last = Number(month.slice(5, 7));
     const months = Array.from({ length: last }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
     const byMonth = months.map(periodMonth);
-    return { month, monthly: byMonth[byMonth.length - 1], yearly: mergePeriods(byMonth) };
+    // شكل كل رقم من أول السنة (للخط الصغير تحت الرقم)
+    const series = {
+      gross: byMonth.map((p) => p.gross),
+      expenses: byMonth.map((p) => p.expenses.total),
+      net: byMonth.map((p) => p.net.total + p.commission),
+      equipment: byMonth.map((p) => p.working),
+    };
+    return { month, monthly: byMonth[byMonth.length - 1], yearly: mergePeriods(byMonth), series };
   });
 };
