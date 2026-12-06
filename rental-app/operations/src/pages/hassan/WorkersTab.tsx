@@ -7,7 +7,7 @@ import { AttendanceRow, AttendanceStatus, HassanWorker, HassanWorkerEntry, Hassa
 import { monthLabel } from "../../utils/months";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { PAYMENT_METHODS } from "../../utils/paymentMethods";
+import { HASSAN_METHODS } from "../../utils/paymentMethods";
 
 function WorkerEntryForm({
   type,
@@ -33,7 +33,7 @@ function WorkerEntryForm({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [method, setMethod] = useState("cash");
+  const [method, setMethod] = useState("hassan");
   // الدفعة والسلفة فلوس طالعة من خزنة الشركة (من الكوميشن) — من أنهي حساب.
   const paysOut = type === "payment" || type === "advance";
 
@@ -71,7 +71,7 @@ function WorkerEntryForm({
       />
       {paysOut && (
         <select value={method} onChange={(e) => setMethod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white">
-          {PAYMENT_METHODS.map((m) => (
+          {HASSAN_METHODS.map((m) => (
             <option key={m.value} value={m.value}>
               {m.label}
             </option>

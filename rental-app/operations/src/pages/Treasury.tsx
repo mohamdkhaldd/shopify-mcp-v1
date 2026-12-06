@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import MonthPicker from "../components/equipment/MonthPicker";
-import { hassanApi, treasuryApi , treasuryRenameApi } from "../api/client";
+import { treasuryApi , treasuryRenameApi , hassanAccountApi } from "../api/client";
 import MonthMovements from "./treasury/MonthMovements";
 import { person } from "../person";
 import { TreasuryExtras, TreasuryStatement, TreasurySummaryRow } from "../api/types";
@@ -292,14 +292,14 @@ export default function Treasury() {
   const [showIncome, setShowIncome] = useState(false);
   const [movements, setMovements] = useState<"in" | "out" | null>(null);
 
-  // كوميشن صاحب الكوميشن اللي لسه جوه الخزنة (خزنة واحدة للكل).
+  // الكوميشن اللي لسه لصاحب الكوميشن عند الشركة (ما اتحولش لخزنته).
   const [commission, setCommission] = useState<number | null>(null);
 
   const refresh = () =>
     Promise.all([
       treasuryApi.summary(month).then(setRows),
       treasuryApi.extras(month).then(setExtras),
-      hassanApi.treasuryBalance(month).then((b) => setCommission(b.balance), () => setCommission(null)),
+      hassanAccountApi.cash().then((b) => setCommission(b.owed), () => setCommission(null)),
     ]);
 
   useEffect(() => {
@@ -363,7 +363,7 @@ export default function Treasury() {
               <div className={`mt-2 text-2xl font-extrabold ${totalBalance >= 0 ? "text-primary" : "text-rose-600"}`}>{formatEGP(totalBalance)}</div>
               {commission != null && (
                 <div className="mt-1 text-xs text-slate-500">
-                  منها كوميشن {person()}: <span className="font-bold text-slate-700">{formatEGP(commission)}</span> — والباقي للشركة{" "}
+                  لـ{person()} عند الشركة (كوميشن لسه متحوّلش لخزنته): <span className="font-bold text-slate-700">{formatEGP(commission)}</span> — والباقي للشركة{" "}
                   <span className="font-bold text-slate-700">{formatEGP(totalBalance - commission)}</span>
                 </div>
               )}

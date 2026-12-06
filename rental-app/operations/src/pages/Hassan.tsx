@@ -11,34 +11,27 @@ import Icon from "../components/Icon";
 import { currentMonthKey, monthLabel } from "../utils/months";
 import { person } from "../person";
 import CommissionTab from "./hassan/CommissionTab";
-import TreasuryTab from "./hassan/TreasuryTab";
+import AccountTab from "./hassan/AccountTab";
+import { DebtsTable, InstallmentsTable, RentalsTable } from "./hassan/PersonalTables";
 import ExpensesTab from "./hassan/ExpensesTab";
 import LedgerTab from "./hassan/LedgerTab";
 import WorkersTab from "./hassan/WorkersTab";
 
 export default function Hassan() {
   const [month, setMonth] = useState(currentMonthKey());
-  const [tab, setTab] = useState<"commission" | "treasury" | "funds" | "expenses" | "charity" | "waste" | "gold" | "installments" | "workers" | "ledger">("commission");
+  const [tab, setTab] = useState<"commission" | "expenses" | "spending" | "personal" | "workers">("commission");
+  const [spend, setSpend] = useState<"personal" | "charity" | "waste">("personal");
+  const [personal, setPersonal] = useState<"ledger" | "installments" | "rentals" | "debts">("ledger");
   const printTitle =
-    tab === "ledger"
-      ? `حساب ${person()} الشخصي`
-      : tab === "treasury"
-        ? `خزنة ${person()}`
-        : tab === "installments"
-          ? `أقساط ${person()}`
-        : tab === "funds"
-          ? "الخزن (المكنيكي والسكن)"
-        : tab === "expenses"
-          ? `مصاريف التشغيل — ${person()}`
-        : tab === "charity"
-          ? `صدقات — ${person()}`
-        : tab === "waste"
-          ? `هالك — ${person()}`
-        : tab === "gold"
-          ? `دهب ${person()}`
-        : tab === "workers"
-          ? `مرتبات عمال ${person()}`
-          : `كوميشن ${person()}`;
+    tab === "expenses"
+      ? `مصاريف التشغيل — ${person()}`
+      : tab === "spending"
+        ? `${spend === "personal" ? "المصروف" : spend === "charity" ? "الصدقات" : "الهالك"} — ${person()}`
+        : tab === "personal"
+          ? `${personal === "ledger" ? "الحساب الشخصي" : personal === "installments" ? "الأقساط" : personal === "rentals" ? "الإيجارات" : "الديون"} — ${person()}`
+          : tab === "workers"
+            ? `مرتبات عمال ${person()}`
+            : `كوميشن ${person()}`;
 
   return (
     <HassanGate>
@@ -60,122 +53,89 @@ export default function Hassan() {
       <HassanCashBar />
 
       <div className="no-print flex flex-wrap gap-2">
-        <button
-          onClick={() => setTab("commission")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "commission" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="reports" className="w-4 h-4" />
-          الكوميشن
-        </button>
-        <button
-          onClick={() => setTab("treasury")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "treasury" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="treasury" className="w-4 h-4" />
-          الكوميشن اللي في الخزنة
-        </button>
-        <button
-          onClick={() => setTab("funds")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "funds" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="custody" className="w-4 h-4" />
-          خزنة المكنيكي والسكن
-        </button>
-        <button
-          onClick={() => setTab("expenses")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "expenses" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="flow" className="w-4 h-4" />
-          مصاريف التشغيل
-        </button>
-        <button
-          onClick={() => setTab("charity")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "charity" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="partners" className="w-4 h-4" />
-          صدقات
-        </button>
-        <button
-          onClick={() => setTab("waste")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "waste" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="flow" className="w-4 h-4" />
-          هالك
-        </button>
-        <button
-          onClick={() => setTab("gold")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "gold" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="balance" className="w-4 h-4" />
-          الدهب
-        </button>
-        <button
-          onClick={() => setTab("installments")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "installments" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="calendar" className="w-4 h-4" />
-          الأقساط
-        </button>
-        <button
-          onClick={() => setTab("workers")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "workers" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="salaries" className="w-4 h-4" />
-          مرتبات العمال
-        </button>
-        <button
-          onClick={() => setTab("ledger")}
-          className={[
-            "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
-            tab === "ledger" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
-          ].join(" ")}
-        >
-          <Icon name="hassan" className="w-4 h-4" />
-          الحساب الشخصي
-        </button>
+        {(
+          [
+            ["commission", "الكوميشن", "reports"],
+            ["expenses", "مصاريف التشغيل", "flow"],
+            ["spending", "المصروف والصدقات", "partners"],
+            ["personal", "الحساب الشخصي", "hassan"],
+            ["workers", "مرتبات العمال", "salaries"],
+          ] as const
+        ).map(([k, label, icon]) => (
+          <button
+            key={k}
+            onClick={() => setTab(k)}
+            className={[
+              "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+              tab === k ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
+            ].join(" ")}
+          >
+            <Icon name={icon} className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
       </div>
 
-      {tab === "commission" && <CommissionTab month={month} />}
-      {tab === "treasury" && <TreasuryTab month={month} />}
-      {tab === "funds" && <FundsTab month={month} />}
-      {tab === "installments" && <InstallmentsTab onLock={lock} />}
+      {tab === "commission" && (
+        <div className="space-y-6">
+          <AccountTab month={month} />
+          <details className="bg-white rounded-card shadow-card p-4">
+            <summary className="cursor-pointer font-bold text-slate-700">تفاصيل حساب الكوميشن والجزاءات</summary>
+            <div className="mt-4">
+              <CommissionTab month={month} />
+            </div>
+          </details>
+          <details className="bg-white rounded-card shadow-card p-4">
+            <summary className="cursor-pointer font-bold text-slate-700">خزن المكنيكي والسكن</summary>
+            <div className="mt-4">
+              <FundsTab month={month} />
+            </div>
+          </details>
+        </div>
+      )}
       {tab === "expenses" && <ExpensesTab month={month} />}
-      {tab === "charity" && <ExpensesTab month={month} kind="charity" />}
-      {tab === "waste" && <ExpensesTab month={month} kind="waste" />}
-      {tab === "gold" && <GoldTab />}
+      {tab === "spending" && (
+        <div className="space-y-4">
+          <SubTabs value={spend} onChange={setSpend} items={[["personal", "المصروف"], ["charity", "الصدقات"], ["waste", "الهالك"]]} />
+          <ExpensesTab month={month} kind={spend} />
+        </div>
+      )}
+      {tab === "personal" && (
+        <div className="space-y-4">
+          <SubTabs value={personal} onChange={setPersonal} items={[["ledger", "الحساب"], ["installments", "الأقساط"], ["rentals", "الإيجارات"], ["debts", "الديون"]]} />
+          {personal === "ledger" && <LedgerTab month={month} />}
+          {personal === "installments" && (
+            <>
+              <InstallmentsTable month={month} />
+              <InstallmentsTab onLock={lock} />
+            </>
+          )}
+          {personal === "rentals" && <RentalsTable month={month} />}
+          {personal === "debts" && (
+            <>
+              <DebtsTable />
+              <GoldTab />
+            </>
+          )}
+        </div>
+      )}
       {tab === "workers" && <WorkersTab month={month} />}
-      {tab === "ledger" && <LedgerTab month={month} />}
 
       <PrintSignoff />
     </div>
       )}
     </HassanGate>
+  );
+}
+
+function SubTabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, string][] }) {
+  return (
+    <div className="no-print inline-flex rounded-xl bg-white shadow-card p-1 gap-1">
+      {items.map(([k, label]) => (
+        <button key={k} onClick={() => onChange(k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${value === k ? "bg-primary text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }

@@ -427,3 +427,34 @@ describe("التشغيل: الشراكة المؤقتة وأسماء الخزن 
     expect(db.prepare("SELECT grp FROM expense_categories WHERE id = ?").get(a)).toEqual({ grp: "maintenance" });
   });
 });
+
+describe("التشغيل: خزنة صاحب الكوميشن وحسابه", () => {
+  it("التحويل من خزنة الشركة لخزنته، مصاريفه منها، والباقي له عند الشركة", () => {
+    const { db, call } = ops();
+    const h: Record<string, (e: unknown, a: unknown) => any> = {};
+    const shared = { ...require("../operations/electron/shared.js")(db), pushToCloud() {} };
+    require("../operations/electron/handlers/hassanAccount.js")(db, { handle: (c: string, f: (e: unknown, a: unknown) => any) => (h[c] = f) }, shared);
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
+    for (const d of ["2026-12-02", "2026-12-03"]) {
+      call("dailyLogs:upsert", { equipment_id: 1, date: d, role: "driver", shift_label: "", person_name: "", actual_hours: 8, base_hours: 8, day_rate: 900 });
+      call("dailyLogs:upsert", { equipment_id: 1, date: d, role: "contractor", shift_label: "", person_name: "النور", actual_hours: 8, base_hours: 8, day_rate: 1000 });
+    }
+    h["hassanAccount:setup"](null, { start: "2026-12", opening: 5000, cashOpening: 0 });
+    db.prepare("UPDATE treasury_accounts SET opening_balance = 100000, opening_date = '2026-01-01' WHERE name = 'cash'").run();
+    h["hassanAccount:transfer"](null, { date: "2026-12-10", amount: 3000, method: "cash" });
+    call("hassanTreasury:create", { date: "2026-12-11", amount: 1200, description: "بنزين", category: "بنزين", method: "hassan" });
+    call("hassanTreasury:create", { date: "2026-12-12", amount: 300, description: "صدقة", category: "صدقة", method: "hassan", kind: "charity" });
+    h["hassanRentals:save"](null, { unit: "شقة الخاص", month: "2026-12", rent: 2000, electricity: 300, gas: 0, water: 50, other: 0, method: "cash" });
+    const a = h["hassanAccount:get"](null, { month: "2026-12" });
+    // الكوميشن 200 (فرق 100 × يومين) — خد 3000 تحويل + 2350 إيجار من خزنة الشركة
+    expect(a.thisMonth).toMatchObject({ commission: 200, taken: 5350 });
+    expect(a.owed).toBe(5000 + 200 - 5350);
+    expect(a.cash).toBe(3000 - 1200 - 300);
+    expect(a.thisMonth.spentDetail).toMatchObject({ ops: 1200, personal: 300, rentals: 2350 });
+    expect(a.byEquipment[0]).toMatchObject({ commission: 200, daily: 2000, pct: 10 });
+    const moves = call("treasury:monthMovements", { month: "2026-12" });
+    expect(moves.filter((m: { src: string }) => m.src === "hassan_transfers" || m.src === "hassan_rentals").map((m: { amount: number }) => m.amount).sort()).toEqual([2350, 3000]);
+    // مصاريفه من خزنته مش طالعة من خزنة الشركة
+    expect(moves.some((m: { src: string }) => m.src === "hassan_treasury_expenses")).toBe(false);
+  });
+});

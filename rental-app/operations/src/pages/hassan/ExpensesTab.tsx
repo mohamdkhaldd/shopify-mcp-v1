@@ -4,10 +4,11 @@ import { HassanExpenseKind, HassanTreasuryExpense } from "../../api/types";
 import { monthLabel } from "../../utils/months";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { PAYMENT_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
+import { HASSAN_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
 
 const SHEET: Record<HassanExpenseKind, { title: string; hint: string; placeholder: string }> = {
-  ops: { title: "مصاريف التشغيل", hint: "بيصرفه من كوميشنه", placeholder: "زي: إيجار، قسط عربية، أكل" },
+  ops: { title: "مصاريف التشغيل", hint: "أي حاجة بيصرفها على الشغل من خزنته", placeholder: "زي: بنزين، أكل العمال، عدة" },
+  personal: { title: "المصروف", hint: "مصروفه الشخصي (مش للشغل) — بيقلل من كوميشنه زي مصاريف التشغيل", placeholder: "زي: مصروف البيت، هدوم، علاج" },
   charity: { title: "صدقات", hint: "بيطلّعه صدقات من كوميشنه", placeholder: "زي: صدقة، زكاة، تبرع" },
   waste: { title: "هالك", hint: "بيضيع أو بيتهلك (حاجة باظت، اتسرقت، خسارة)", placeholder: "زي: عدّة باظت، فلوس ضاعت" },
 };
@@ -20,7 +21,7 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
-  const [method, setMethod] = useState("cash");
+  const [method, setMethod] = useState("hassan");
 
   const refresh = () => {
     hassanApi.treasuryList(month, kind).then(setEntries);
@@ -103,7 +104,7 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
           <div>
             <label className="block text-xs text-slate-400 mb-1">طالع من</label>
             <select value={method} onChange={(e) => setMethod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white">
-              {PAYMENT_METHODS.map((m) => (
+              {HASSAN_METHODS.map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
                 </option>

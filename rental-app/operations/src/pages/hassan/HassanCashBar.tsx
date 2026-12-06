@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { hassanApi } from "../../api/client";
+import { hassanAccountApi } from "../../api/client";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
 
-type Status = Awaited<ReturnType<typeof hassanApi.cashStatus>>;
-
-// فوق صفحة صاحب الكوميشن: «الخزنة فيها كذا، منهم كذا لـ…». بعد أي حركة
-// (صرف، صدقة، قسط، عامل، دهب، حساب شخصي…) بيتحدّث ويتلوّن لحظة عشان تاخد بالك.
+// فوق صفحة صاحب الكوميشن: في خزنته كام، وله عند الشركة كام. بعد أي حركة
+// بيتحدّث ويتلوّن لحظة عشان تاخد بالك.
 export default function HassanCashBar() {
-  const [s, setS] = useState<Status | null>(null);
+  const [s, setS] = useState<{ cash: number; owed: number } | null>(null);
   const [flash, setFlash] = useState(false);
   const timer = useRef<number>();
   useEffect(() => {
-    const load = () => hassanApi.cashStatus().then(setS, () => setS(null));
+    const load = () => hassanAccountApi.cash().then(setS, () => setS(null));
     load();
     const onChange = () => {
       load().then(() => {
@@ -37,18 +35,12 @@ export default function HassanCashBar() {
     >
       {flash && <span className="text-xs font-bold text-emerald-700">اتسجل ✓</span>}
       <div className="text-sm text-slate-600">
-        الخزنة فيها <b className="text-slate-900 text-base">{formatEGP(s.total)}</b>
+        في خزنة {person()} <b className={`text-base ${s.cash < 0 ? "text-rose-600" : "text-slate-900"}`}>{formatEGP(s.cash)}</b>
       </div>
       <div className="text-sm text-slate-600">
-        منهم <b className={`text-base ${s.hassan < 0 ? "text-rose-600" : "text-primary-dark"}`}>{formatEGP(s.hassan)}</b> فلوس {person()}
+        وله عند الشركة <b className="text-base text-primary-dark">{formatEGP(s.owed)}</b>
       </div>
-      <div className="text-sm text-slate-600">
-        والباقي للشركة <b className="text-slate-800">{formatEGP(s.company)}</b>
-      </div>
-      <div className="text-[11px] text-slate-400 w-full">
-        {s.accounts.filter((a) => Math.abs(a.balance) > 0.005).map((a) => `${a.name_ar} ${formatEGP(a.balance)}`).join(" · ")}
-        {s.hassan < 0 && ` — ${person()} صرف أكتر من كوميشنه بـ ${formatEGP(-s.hassan)}`}
-      </div>
+      {s.cash < 0 && <div className="text-[11px] text-rose-600 w-full">صرف من خزنته أكتر من اللي اتحوّله — حوّله من صفحة الكوميشن.</div>}
     </div>
   );
 }

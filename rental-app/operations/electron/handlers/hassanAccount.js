@@ -1,0 +1,175 @@
+const { computeDayValue } = require("../calc");
+
+// حساب صاحب الكوميشن (زي الشريك): ليه كوميشن كل شهر، بيتحوّله من خزن الشركة
+// لخزنته، والباقي ليه عند الشركة. مصاريفه (تشغيل، مصروف وصدقات، هالك، عمال،
+// أقساط، إيجارات، حساب شخصي، دهب) بتطلع من خزنته لو طريقة الدفع «hassan».
+// بنبدأ من شهر البداية برصيد بداية (اللي ليه عند الشركة وقتها).
+module.exports = function register(db, ipcMain, shared) {
+  const { computeCommissionRows } = shared;
+  const setting = (k, d) => db.prepare("SELECT value FROM app_settings WHERE key = ?").get(k)?.value ?? d;
+  const setSetting = (k, v) =>
+    db.prepare("INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(k, String(v));
+  const today = () => new Date().toISOString().slice(0, 10);
+  const round = (n) => Math.round(n * 100) / 100;
+  const monthsBetween = (a, b) => {
+    const out = [];
+    let [y, m] = a.split("-").map(Number);
+    const [ty, tm] = b.split("-").map(Number);
+    while (y < ty || (y === ty && m <= tm)) {
+      out.push(`${y}-${String(m).padStart(2, "0")}`);
+      if (++m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+    return out;
+  };
+
+  function setup() {
+    let start = setting("hassan_start", null);
+    if (!start) {
+      start = today().slice(0, 7);
+      setSetting("hassan_start", start);
+    }
+    return { start, opening: Number(setting("hassan_opening", 0)) || 0, cashOpening: Number(setting("hassan_cash_opening", 0)) || 0 };
+  }
+
+  const commissionMonth = (m) => {
+    const penalties = db.prepare("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_penalties WHERE date LIKE ?").get(`${m}%`).t;
+    return computeCommissionRows(m).total - penalties;
+  };
+  const sumWhere = (sql, ...a) => db.prepare(sql).get(...a).t;
+  const rentTotal = "rent + electricity + gas + water + other";
+  // خد من الشركة = التحويلات لخزنته + أي مصروف ليه اتدفع من خزنة الشركة على طول
+  const takenIn = (prefix) =>
+    sumWhere("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_transfers WHERE date LIKE ?", `${prefix}%`) +
+    sumWhere("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_treasury_expenses WHERE date LIKE ? AND method IS NOT NULL AND method <> 'hassan'", `${prefix}%`) +
+    sumWhere(`SELECT COALESCE(SUM(${rentTotal}), 0) AS t FROM hassan_rentals WHERE month LIKE ? AND method IS NOT NULL AND method <> 'hassan'`, `${prefix}%`);
+
+  // مصاريفه في شهر/سنة (من أي مكان)، متقسمة
+  function spentIn(prefix) {
+    const kinds = db
+      .prepare("SELECT COALESCE(NULLIF(kind, ''), 'ops') AS k, SUM(amount) AS t FROM hassan_treasury_expenses WHERE date LIKE ? GROUP BY 1")
+      .all(`${prefix}%`);
+    const by = Object.fromEntries(kinds.map((r) => [r.k, r.t]));
+    const rentals = sumWhere(`SELECT COALESCE(SUM(${rentTotal}), 0) AS t FROM hassan_rentals WHERE month LIKE ?`, `${prefix}%`);
+    const ops = by.ops ?? 0;
+    const personal = (by.personal ?? 0) + (by.charity ?? 0) + (by.waste ?? 0);
+    return { ops, personal, charity: by.charity ?? 0, waste: by.waste ?? 0, rentals, total: ops + personal + rentals };
+  }
+
+  // اللي في خزنته دلوقتي
+  // من شهر البداية بس (اللي قبله «من الصفر»)
+  function cashBalance() {
+    const { cashOpening, start } = setup();
+    const from = `${start}-01`;
+    const inn = sumWhere("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_transfers WHERE date >= ?", from);
+    const exp = sumWhere("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_treasury_expenses WHERE method = 'hassan' AND date >= ?", from);
+    const rentals = sumWhere(`SELECT COALESCE(SUM(${rentTotal}), 0) AS t FROM hassan_rentals WHERE method = 'hassan' AND month >= ?`, start);
+    const ledger = sumWhere(
+      "SELECT COALESCE(SUM(CASE WHEN type IN ('loan', 'collection') THEN amount ELSE -amount END), 0) AS t FROM hassan_ledger WHERE method = 'hassan' AND date >= ?",
+      from
+    );
+    let gold = 0;
+    try {
+      const { goldCashDirection } = require("./gold");
+      for (const r of db.prepare("SELECT g.direction, g.grams, g.price, p.direction AS parent_direction FROM hassan_gold g LEFT JOIN hassan_gold p ON p.id = g.ref_id WHERE g.method = 'hassan' AND g.date >= ?").all(from))
+        gold += (goldCashDirection(r, r.parent_direction) === "in" ? 1 : -1) * r.grams * r.price;
+    } catch {
+      /* مفيش دهب */
+    }
+    return round(cashOpening + inn - exp - rentals + ledger + gold);
+  }
+
+  function account(month) {
+    const s = setup();
+    const cur = month || today().slice(0, 7);
+    const months = s.start <= cur ? monthsBetween(s.start, cur) : [];
+    let owedCum = s.opening;
+    const rows = months.map((m) => {
+      const commission = commissionMonth(m);
+      const taken = takenIn(m);
+      const spent = spentIn(m);
+      owedCum += commission - taken;
+      return { month: m, commission: round(commission), taken: round(taken), spent: round(spent.total), net: round(taken - spent.total), owed: round(owedCum) };
+    });
+    const year = cur.slice(0, 4);
+    const yRows = rows.filter((r) => r.month.startsWith(year));
+    const sum = (rs, k) => round(rs.reduce((t, r) => t + r[k], 0));
+    const mRow = rows.find((r) => r.month === cur) ?? { commission: round(commissionMonth(cur)), taken: round(takenIn(cur)), spent: round(spentIn(cur).total), net: 0, owed: round(owedCum) };
+
+    // الكوميشن على كل معدة الشهر ده، ونسبته من يومية المعدة (سعر المقاول)
+    const byEq = new Map();
+    for (const r of computeCommissionRows(cur).rows) {
+      const e = byEq.get(r.equipment_id) ?? { equipment_id: r.equipment_id, name: r.equipment_name ?? "", commission: 0 };
+      e.commission += r.commission;
+      byEq.set(r.equipment_id, e);
+    }
+    const byEquipment = [...byEq.values()].map((e) => {
+      const name = e.name || db.prepare("SELECT name FROM equipment WHERE id = ?").get(e.equipment_id)?.name || "";
+      const logs = db.prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role = 'contractor' AND date LIKE ?").all(e.equipment_id, `${cur}%`);
+      const daily = logs.reduce((t, l) => t + computeDayValue(l), 0);
+      return { ...e, name, daily: round(daily), pct: daily ? round((e.commission / daily) * 100) : null };
+    });
+
+    return {
+      ...s,
+      month: cur,
+      owed: round(owedCum),
+      cash: cashBalance(),
+      thisMonth: { ...mRow, spentDetail: spentIn(cur) },
+      thisYear: { commission: sum(yRows, "commission"), taken: sum(yRows, "taken"), spent: sum(yRows, "spent"), net: round(sum(yRows, "taken") - sum(yRows, "spent")) },
+      all: { commission: sum(rows, "commission"), taken: sum(rows, "taken") },
+      rows: rows.reverse(),
+      byEquipment,
+      transfers: db.prepare("SELECT * FROM hassan_transfers ORDER BY date DESC, id DESC").all(),
+    };
+  }
+
+  ipcMain.handle("hassanAccount:get", (_e, { month } = {}) => account(month));
+  ipcMain.handle("hassanAccount:setup", (_e, { start, opening, cashOpening }) => {
+    if (start) setSetting("hassan_start", start.slice(0, 7));
+    if (opening != null) setSetting("hassan_opening", Number(opening) || 0);
+    if (cashOpening != null) setSetting("hassan_cash_opening", Number(cashOpening) || 0);
+    return setup();
+  });
+  ipcMain.handle("hassanAccount:transfer", (_e, { date, amount, method, note }) => {
+    if (!(Number(amount) > 0)) throw new Error("اكتب المبلغ");
+    if (!method || method === "hassan") throw new Error("اختار الخزنة اللي الفلوس طالعة منها");
+    return { id: Number(db.prepare("INSERT INTO hassan_transfers (date, amount, method, note) VALUES (?, ?, ?, ?)").run(date || today(), Number(amount), method, note?.trim() || null).lastInsertRowid) };
+  });
+  ipcMain.handle("hassanAccount:deleteTransfer", (_e, { id }) => {
+    db.prepare("DELETE FROM hassan_transfers WHERE id = ?").run(id);
+    return { ok: true };
+  });
+  ipcMain.handle("hassanAccount:cash", () => ({ cash: cashBalance(), owed: account().owed }));
+
+  // --- الإيجارات (شقق) ---
+  ipcMain.handle("hassanRentals:list", (_e, { from, to } = {}) =>
+    db.prepare("SELECT * FROM hassan_rentals WHERE (? IS NULL OR month >= ?) AND (? IS NULL OR month <= ?) ORDER BY month, unit").all(from ?? null, from ?? null, to ?? null, to ?? null)
+  );
+  ipcMain.handle("hassanRentals:save", (_e, r) => {
+    if (!(r.unit ?? "").trim() || !r.month) throw new Error("اكتب الشقة والشهر");
+    const v = (k) => Number(r[k]) || 0;
+    const vals = [r.unit.trim(), r.month, r.date || today(), v("rent"), v("electricity"), v("gas"), v("water"), v("other"), r.method || "hassan", r.note?.trim() || null];
+    if (r.id) db.prepare("UPDATE hassan_rentals SET unit = ?, month = ?, date = ?, rent = ?, electricity = ?, gas = ?, water = ?, other = ?, method = ?, note = ? WHERE id = ?").run(...vals, r.id);
+    else return { id: Number(db.prepare("INSERT INTO hassan_rentals (unit, month, date, rent, electricity, gas, water, other, method, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals).lastInsertRowid) };
+    return { id: r.id };
+  });
+  ipcMain.handle("hassanRentals:delete", (_e, { id }) => {
+    db.prepare("DELETE FROM hassan_rentals WHERE id = ?").run(id);
+    return { ok: true };
+  });
+
+  // --- جدول الأقساط: الشهور × كل قسط (اللي اتدفع في شهر ميعاده) ---
+  ipcMain.handle("hassanInstallments:table", (_e, { from, to }) => {
+    const insts = db.prepare("SELECT * FROM hassan_installments ORDER BY id").all();
+    const pays = db.prepare("SELECT installment_id, substr(due_date, 1, 7) AS m, SUM(amount) AS t FROM hassan_installment_payments GROUP BY 1, 2").all();
+    const ms = monthsBetween(from, to);
+    const rows = ms.map((m) => {
+      const by = Object.fromEntries(insts.map((i) => [i.id, pays.find((p) => p.installment_id === i.id && p.m === m)?.t ?? 0]));
+      return { month: m, by, total: Object.values(by).reduce((t, v) => t + v, 0) };
+    });
+    return { installments: insts.map((i) => ({ id: i.id, title: i.title, amount: i.amount })), rows };
+  });
+};

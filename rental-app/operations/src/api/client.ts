@@ -291,7 +291,7 @@ async function withFeeChoice(channel: string, payload: unknown): Promise<unknown
 
 // أي حركة في صفحة صاحب الكوميشن (أو تعديل حركة من الخزنة) → الشريط اللي فوق
 // بيتحدّث ويقول «الخزنة فيها كذا منهم كذا لـ…».
-const HASSAN_MONEY = /^(hassan[A-Za-z]*|gold|installments?|installmentPayments|treasury):(create|add|update|delete|pay|movementUpdate|movementDelete|deleteParty)$/;
+const HASSAN_MONEY = /^(hassan[A-Za-z]*|gold|installments?|installmentPayments|treasury):(create|add|update|delete|pay|movementUpdate|movementDelete|deleteParty|transfer|deleteTransfer|save|setup)$/;
 async function invoke(channel: string, payload?: unknown): Promise<any> {
   if (!(await confirmChange(channel, payload))) throw new CancelledError();
   const p = await withFeeChoice(channel, payload);
@@ -839,6 +839,35 @@ export const tempPartnersApi = {
   deletePayment: (id: number) => invoke("tempPartners:deletePayment", { id }),
   returnPrincipal: (id: number, date: string, method: string) => invoke("tempPartners:returnPrincipal", { id, date, method }),
   undoReturn: (id: number) => invoke("tempPartners:undoReturn", { id }),
+};
+
+export interface HassanAccountRow { month: string; commission: number; taken: number; spent: number; net: number; owed: number }
+export interface HassanAccount {
+  start: string;
+  opening: number;
+  cashOpening: number;
+  month: string;
+  owed: number;
+  cash: number;
+  thisMonth: HassanAccountRow & { spentDetail: { ops: number; personal: number; charity: number; waste: number; rentals: number; total: number } };
+  thisYear: { commission: number; taken: number; spent: number; net: number };
+  all: { commission: number; taken: number };
+  rows: HassanAccountRow[];
+  byEquipment: { equipment_id: number; name: string; commission: number; daily: number; pct: number | null }[];
+  transfers: { id: number; date: string; amount: number; method: string; note: string | null }[];
+}
+export interface HassanRental { id?: number; unit: string; month: string; date?: string; rent: number; electricity: number; gas: number; water: number; other: number; method?: string | null; note?: string | null }
+export const hassanAccountApi = {
+  get: (month: string): Promise<HassanAccount> => invoke("hassanAccount:get", { month }),
+  setup: (p: { start?: string; opening?: number; cashOpening?: number }) => invoke("hassanAccount:setup", p),
+  transfer: (p: { date: string; amount: number; method: string; note?: string }) => invoke("hassanAccount:transfer", p),
+  deleteTransfer: (id: number) => invoke("hassanAccount:deleteTransfer", { id }),
+  cash: (): Promise<{ cash: number; owed: number }> => invoke("hassanAccount:cash"),
+  rentals: (from?: string, to?: string): Promise<HassanRental[]> => invoke("hassanRentals:list", { from, to }),
+  saveRental: (r: HassanRental) => invoke("hassanRentals:save", r),
+  deleteRental: (id: number) => invoke("hassanRentals:delete", { id }),
+  installmentsTable: (from: string, to: string): Promise<{ installments: { id: number; title: string; amount: number }[]; rows: { month: string; by: Record<number, number>; total: number }[] }> =>
+    invoke("hassanInstallments:table", { from, to }),
 };
 
 export const orderApi = {

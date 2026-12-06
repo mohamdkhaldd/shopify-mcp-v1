@@ -286,7 +286,7 @@ export interface HassanPartyBalance {
 }
 
 /** الشيت: مصاريف التشغيل / صدقات / هالك — كلهم بيتخصموا من الكوميشن */
-export type HassanExpenseKind = "ops" | "charity" | "waste";
+export type HassanExpenseKind = "ops" | "charity" | "waste" | "personal";
 
 export interface HassanTreasuryExpense {
   kind?: HassanExpenseKind | null;

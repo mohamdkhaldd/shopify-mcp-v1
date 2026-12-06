@@ -5,7 +5,7 @@ import { GoldEntry, GoldLoan, GoldSummary, goldApi } from "../../api/client";
 import Modal from "../../components/Modal";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { PAYMENT_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
+import { HASSAN_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
 
 // الفلوس من/لـ خزنة الشركة (من رصيد صاحب الكوميشن جواها) — أو دهب بس من غير فلوس
 function MethodSelect({ value, onChange, cashIn, allowNone }: { value: string; onChange: (v: string) => void; cashIn: boolean; allowNone?: boolean }) {
@@ -13,7 +13,7 @@ function MethodSelect({ value, onChange, cashIn, allowNone }: { value: string; o
     <label className="grid gap-0.5 text-[11px] text-slate-400">
       {cashIn ? "الفلوس دخلت الخزنة في" : "الفلوس طلعت من الخزنة من"}
       <select value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
-        {PAYMENT_METHODS.map((m) => (
+        {HASSAN_METHODS.map((m) => (
           <option key={m.value} value={m.value}>{m.label}</option>
         ))}
         {allowNone && <option value="">دهب بس — مفيش فلوس</option>}
@@ -180,7 +180,7 @@ function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChang
 
 function SavingsSection({ data, onChanged }: { data: GoldSummary; onChanged: () => void }) {
   const [direction, setDirection] = useState<"buy" | "sell">("buy");
-  const [method, setMethod] = useState("cash");
+  const [method, setMethod] = useState("hassan");
   const [date, setDate] = useState(todayISO());
   const [grams, setGrams] = useState("");
   const [price, setPrice] = useState("");

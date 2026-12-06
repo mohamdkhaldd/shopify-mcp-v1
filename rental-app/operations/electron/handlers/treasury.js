@@ -125,6 +125,7 @@ module.exports = function register(db, ipcMain, shared) {
     hassan_gold: { method: "method" },
     store_purchases: { method: "method" },
     temp_partner_payments: { method: "method" },
+    hassan_transfers: { method: "method" },
   };
   // البيان بيتعدّل مع الحركة لو اتبعت (اسم العمود في كل جدول)
   const NOTE_COLUMN = { employee_deductions: "reason", treasury_transfers: null, transfer_fees: null, treasury_adjustments: "note" };

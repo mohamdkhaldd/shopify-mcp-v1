@@ -586,6 +586,28 @@ function setupDatabase(db, { seed = true } = {}) {
   // دفعة المقاول "عن شهر كذا" (فاضي = تسدد الأقدم الأول).
   const contractorPayCols = db.prepare("PRAGMA table_info(contractor_payments)").all().map((c) => c.name);
   if (!contractorPayCols.includes("for_month")) db.exec("ALTER TABLE contractor_payments ADD COLUMN for_month TEXT");
+  // خزنة صاحب الكوميشن لوحدها: بتحوّله فيها من خزن الشركة، ومصاريفه بتطلع منها
+  // (طريقة الدفع «hassan»). والإيجارات (شقق) بالشهر.
+  db.exec(`CREATE TABLE IF NOT EXISTS hassan_transfers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    date TEXT NOT NULL,
+    amount REAL NOT NULL,
+    method TEXT NOT NULL,
+    note TEXT
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS hassan_rentals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    unit TEXT NOT NULL,
+    month TEXT NOT NULL,
+    date TEXT,
+    rent REAL NOT NULL DEFAULT 0,
+    electricity REAL NOT NULL DEFAULT 0,
+    gas REAL NOT NULL DEFAULT 0,
+    water REAL NOT NULL DEFAULT 0,
+    other REAL NOT NULL DEFAULT 0,
+    method TEXT,
+    note TEXT
+  )`);
   // الشراكة المؤقتة: حد إداك فلوس لفترة، وبتطلعله نسبة من يومية معدة لحد ما
   // ترجعله فلوسه. النسبة بتتخصم من ربح المعدة زي الكوميشن (قبل الشركاء).
   db.exec(`CREATE TABLE IF NOT EXISTS temp_partners (

@@ -12,6 +12,7 @@ const SECTIONS = [
   require("./handlers/tables"),
   require("./handlers/store"),
   require("./handlers/tempPartners"),
+  require("./handlers/hassanAccount"),
   require("./handlers/employees"),
   require("./handlers/contractors"),
   require("./handlers/expenseCategories"),

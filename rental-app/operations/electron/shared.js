@@ -352,6 +352,14 @@ module.exports = function makeShared(db) {
         });
       });
 
+    // تحويل لخزنة صاحب الكوميشن (من كوميشنه)
+    db.prepare("SELECT id, date, amount, note FROM hassan_transfers WHERE method = ?")
+      .all(account)
+      .forEach((r) => add(r.date, "out", `تحويل لخزنة صاحب الكوميشن${r.note ? ` — ${r.note}` : ""}`, r.amount, { src: "hassan_transfers", src_id: r.id }));
+    db.prepare("SELECT id, month, date, unit, rent + electricity + gas + water + other AS t FROM hassan_rentals WHERE method = ?")
+      .all(account)
+      .forEach((r) => add(r.date || `${r.month}-01`, "out", `إيجار ${r.unit} — ${r.month}`, r.t, { src: "hassan_rentals", src_id: r.id }));
+
     // الشراكة المؤقتة: فلوسه دخلت، أرباحه طلعت، وفلوسه رجعتله
     db.prepare("SELECT id, name, start_date, principal FROM temp_partners WHERE method_in = ?")
       .all(account)
