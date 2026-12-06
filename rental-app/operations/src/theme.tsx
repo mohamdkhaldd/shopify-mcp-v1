@@ -5,7 +5,7 @@ type Theme = "light" | "dark";
 const STORAGE_KEY = "al-bunyan-theme";
 
 export const ACCENTS = [
-  { id: "neon", label: "أخضر نيون", color: "#2fe28a" },
+  { id: "neon", label: "أخضر نيون", color: "#16a362" },
   { id: "sky", label: "لبني", color: "#0284c7" },
   { id: "blue", label: "أزرق", color: "#2f5bea" },
   { id: "green", label: "أخضر", color: "#138a5e" },
