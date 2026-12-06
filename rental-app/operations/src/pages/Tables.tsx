@@ -187,14 +187,14 @@ export default function Tables() {
           <p className="text-sm text-slate-500 mt-1">ملخص المعدة أو الشريك شهر بشهر. الطباعة بتطلع من غير كوميشن.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex rounded-xl bg-white shadow-card p-1">
+          <div className="flex rounded-full bg-white shadow-card p-1">
             {(
               [
                 ["equipment", "جدول معدة"],
                 ["partner", "جدول شريك"],
               ] as const
             ).map(([k, label]) => (
-              <button key={k} onClick={() => setKind(k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${kind === k ? "bg-primary text-white" : "text-slate-600"}`}>
+              <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${kind === k ? "bg-primary text-white" : "text-slate-600"}`}>
                 {label}
               </button>
             ))}

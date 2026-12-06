@@ -168,7 +168,7 @@ export default function Car() {
             key={c.id}
             onClick={() => setCarId(c.id)}
             className={[
-              "rounded-xl px-4 py-2 text-sm font-bold transition-colors",
+              "rounded-full px-4 py-2 text-sm font-bold transition-colors",
               c.id === carId ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 shadow-card hover:text-primary-dark",
             ].join(" ")}
           >

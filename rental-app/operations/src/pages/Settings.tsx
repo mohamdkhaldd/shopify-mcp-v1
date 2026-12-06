@@ -316,7 +316,7 @@ export default function Settings() {
               key={tab.id}
               onClick={() => setActive(tab.id)}
               className={[
-                "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+                "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
                 isActive
                   ? "bg-primary text-white shadow-sm"
                   : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",

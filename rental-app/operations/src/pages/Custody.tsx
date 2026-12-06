@@ -659,7 +659,7 @@ export default function Custody() {
             ["items", "عهد عينية (عدة وأدوات)"],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-primary text-white" : "bg-white text-slate-600 shadow-card"}`}>
+          <button key={k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? "bg-primary text-white" : "bg-white text-slate-600 shadow-card"}`}>
             {label}
           </button>
         ))}

@@ -45,7 +45,7 @@ export default function OutgoingIncoming() {
         <button
           onClick={() => setTab("outgoing")}
           className={[
-            "rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+            "rounded-full px-4 py-2 text-sm font-semibold transition-colors",
             tab === "outgoing" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
           ].join(" ")}
         >
@@ -54,7 +54,7 @@ export default function OutgoingIncoming() {
         <button
           onClick={() => setTab("incoming")}
           className={[
-            "rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+            "rounded-full px-4 py-2 text-sm font-semibold transition-colors",
             tab === "incoming" ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
           ].join(" ")}
         >

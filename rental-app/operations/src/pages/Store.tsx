@@ -75,7 +75,7 @@ export default function Store() {
                 ["moves", "اللي طلع من المخزن"],
               ] as const
             ).map(([k, label]) => (
-              <button key={k} onClick={() => setTab(k)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${tab === k ? "bg-primary text-white" : "bg-white text-slate-600 shadow-card"}`}>
+              <button key={k} onClick={() => setTab(k)} className={`rounded-full px-4 py-2 text-sm font-semibold ${tab === k ? "bg-primary text-white" : "bg-white text-slate-600 shadow-card"}`}>
                 {label}
               </button>
             ))}
@@ -349,7 +349,7 @@ function IssueDialog({ stock, onClose, onDone }: { stock: StoreStock; onClose: (
               ["other", "حاجة تانية"],
             ] as const
           ).map(([k, label]) => (
-            <button key={k} type="button" onClick={() => setKind(k)} className={`flex-1 rounded-lg py-2 font-bold ${kind === k ? "bg-primary text-white" : "bg-slate-100 text-slate-600"}`}>
+            <button key={k} type="button" onClick={() => setKind(k)} className={`flex-1 rounded-full py-2 font-bold ${kind === k ? "bg-primary text-white" : "bg-slate-100 text-slate-600"}`}>
               {label}
             </button>
           ))}

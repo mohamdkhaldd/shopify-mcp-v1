@@ -66,7 +66,7 @@ export default function Hassan() {
             key={k}
             onClick={() => setTab(k)}
             className={[
-              "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+              "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
               tab === k ? "bg-primary text-white shadow-sm" : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
             ].join(" ")}
           >
@@ -130,9 +130,9 @@ export default function Hassan() {
 
 function SubTabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: [T, string][] }) {
   return (
-    <div className="no-print inline-flex rounded-xl bg-white shadow-card p-1 gap-1">
+    <div className="no-print inline-flex rounded-full bg-white shadow-card p-1 gap-1">
       {items.map(([k, label]) => (
-        <button key={k} onClick={() => onChange(k)} className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${value === k ? "bg-primary text-white" : "text-slate-600 hover:bg-slate-100"}`}>
+        <button key={k} onClick={() => onChange(k)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${value === k ? "bg-primary text-white" : "text-slate-600 hover:bg-slate-100"}`}>
           {label}
         </button>
       ))}

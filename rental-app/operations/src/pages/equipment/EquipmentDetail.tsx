@@ -213,7 +213,7 @@ export default function EquipmentDetail({ equipment, onBack }: EquipmentDetailPr
               key={t.id}
               onClick={() => setTab(t.id)}
               className={[
-                "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+                "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors",
                 isActive
                   ? "bg-primary text-white shadow-sm"
                   : "bg-white text-slate-600 hover:bg-primary-light hover:text-primary-dark shadow-card",
@@ -231,7 +231,7 @@ export default function EquipmentDetail({ equipment, onBack }: EquipmentDetailPr
           <button
             onClick={() => setActiveShiftLabel("")}
             className={[
-              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+              "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
               activeShiftLabel === "" ? "bg-primary-dark text-white" : "bg-white text-slate-500 shadow-card hover:text-primary-dark",
             ].join(" ")}
           >
@@ -242,7 +242,7 @@ export default function EquipmentDetail({ equipment, onBack }: EquipmentDetailPr
               key={s.id}
               onClick={() => setActiveShiftLabel(s.label)}
               className={[
-                "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+                "rounded-full px-3 py-1.5 text-xs font-bold transition-colors",
                 activeShiftLabel === s.label ? "bg-primary-dark text-white" : "bg-white text-slate-500 shadow-card hover:text-primary-dark",
               ].join(" ")}
             >
@@ -286,7 +286,7 @@ export default function EquipmentDetail({ equipment, onBack }: EquipmentDetailPr
           ) : (
             <button
               onClick={() => setAddingShift(true)}
-              className="rounded-lg border border-dashed border-slate-300 text-slate-400 px-3 py-1.5 text-xs font-bold hover:text-primary-dark hover:border-primary"
+              className="rounded-full border border-dashed border-slate-300 text-slate-400 px-3 py-1.5 text-xs font-bold hover:text-primary-dark hover:border-primary"
             >
               + شيفت جديد
             </button>
