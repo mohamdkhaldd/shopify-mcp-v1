@@ -33,7 +33,7 @@ export default function TempPartners() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">الشراكة المؤقتة</h1>
           <p className="text-sm text-slate-500 mt-1">
-            حد إداك فلوس لفترة، وبتطلعله نسبة من يومية معدة لحد ما ترجعله فلوسه. لو اليومية ١٠٠٠ والنسبة ١٠٪: ياخد ١٠٠ الأول (زي الكوميشن)، والباقي للشركاء.
+            حد إداك فلوس لفترة، وبياخد نصيبه من كوميشن حسن على المعدة (مبلغ ثابت في كل يوم شغل، أو نسبة من الكوميشن) لحد ما ترجعله فلوسه. نصيبه بيتخصم من كوميشن حسن بس، وأرباح الشركاء مبتتأثرش.
           </p>
         </div>
         <button onClick={() => setEditing({ start_date: todayISO(), method_in: "cash" })} className="bg-primary text-white rounded-xl px-4 py-2 text-sm font-bold hover:bg-primary-dark">
@@ -48,7 +48,7 @@ export default function TempPartners() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-lg font-extrabold text-slate-900">
-                {t.name} <span className="text-sm font-semibold text-slate-500">— {t.equipment_name} — {t.pct}% من اليومية</span>
+                {t.name} <span className="text-sm font-semibold text-slate-500">— {t.equipment_name} — {t.mode === "fixed" ? `${formatEGP(t.day_amount)} في يوم الشغل` : `${t.pct}% من كوميشن حسن`}</span>
               </div>
               <div className="text-xs text-slate-500 mt-0.5">
                 دفع {formatEGP(t.principal)} يوم {t.start_date}
@@ -110,8 +110,8 @@ export default function TempPartners() {
                 <tr className="text-slate-400 border-b border-slate-100">
                   <th className="text-start py-1.5">الشهر</th>
                   <th className="text-start py-1.5">أيام الشغل</th>
-                  <th className="text-start py-1.5">يومية المعدة (إجمالي)</th>
-                  <th className="text-start py-1.5">نصيبه {t.pct}%</th>
+                  <th className="text-start py-1.5">كوميشن حسن في المدة</th>
+                  <th className="text-start py-1.5">نصيبه {t.mode === "fixed" ? "" : `${t.pct}%`}</th>
                   <th className="text-start py-1.5">اتدفع</th>
                   <th className="text-start py-1.5">الباقي</th>
                   <th></th>
@@ -220,9 +220,23 @@ function EditDialog({ t, onClose, onDone }: { t: Partial<TempPartner>; onClose: 
           <input type="number" min="0" step="any" value={f.principal ?? ""} onChange={(e) => setF({ ...f, principal: Number(e.target.value) })} className={cls} />
         </label>
         <label className="grid gap-1 font-semibold text-slate-600">
-          نسبته من يومية المعدة %
-          <input type="number" min="0" step="any" value={f.pct ?? ""} onChange={(e) => setF({ ...f, pct: Number(e.target.value) })} className={cls} />
+          بياخد من كوميشن حسن
+          <select value={f.mode ?? "pct"} onChange={(e) => setF({ ...f, mode: e.target.value as "pct" | "fixed" })} className={cls}>
+            <option value="pct">نسبة من كوميشن حسن على المعدة</option>
+            <option value="fixed">مبلغ في كل يوم شغل</option>
+          </select>
         </label>
+        {f.mode === "fixed" ? (
+          <label className="grid gap-1 font-semibold text-slate-600">
+            المبلغ في اليوم
+            <input type="number" min="0" step="any" value={f.day_amount ?? ""} onChange={(e) => setF({ ...f, day_amount: Number(e.target.value) })} className={cls} />
+          </label>
+        ) : (
+          <label className="grid gap-1 font-semibold text-slate-600">
+            نسبته من كوميشن حسن على المعدة %
+            <input type="number" min="0" max="100" step="any" value={f.pct ?? ""} onChange={(e) => setF({ ...f, pct: Number(e.target.value) })} className={cls} />
+          </label>
+        )}
         <label className="grid gap-1 font-semibold text-slate-600">
           من يوم
           <input type="date" value={f.start_date ?? ""} onChange={(e) => setF({ ...f, start_date: e.target.value })} className={cls} />

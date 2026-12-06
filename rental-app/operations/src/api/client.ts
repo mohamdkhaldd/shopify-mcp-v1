@@ -819,6 +819,8 @@ export interface TempPartner {
   equipment_name: string;
   principal: number;
   pct: number;
+  mode: "pct" | "fixed";
+  day_amount: number;
   start_date: string;
   end_date: string | null;
   method_in: string | null;

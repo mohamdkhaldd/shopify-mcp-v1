@@ -395,24 +395,39 @@ describe("التشغيل: المخزن والعهد العينية", () => {
 });
 
 describe("التشغيل: الشراكة المؤقتة وأسماء الخزن والبند المكتوب", () => {
-  it("نسبة من يومية المقاول بتتخصم قبل الشركاء، والفلوس داخلة وطالعة من الخزنة", () => {
+  it("نصيب الشريك المؤقت بيتخصم من كوميشن حسن مش من الشركاء، والفلوس داخلة وطالعة من الخزنة", () => {
     const { db, call } = ops();
     db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
     const log = (d: string, role: string, rate: number) => call("dailyLogs:upsert", { equipment_id: 1, date: d, role, shift_label: "", person_name: role === "contractor" ? "النور" : "", actual_hours: 8, base_hours: 8, day_rate: rate });
     log("2026-12-02", "driver", 900); log("2026-12-02", "contractor", 1000);
     log("2026-12-03", "driver", 900); log("2026-12-03", "contractor", 1000);
     log("2026-11-20", "driver", 900); log("2026-11-20", "contractor", 1000); // قبل الشراكة
-    const { id } = call("tempPartners:save", { name: "عم سيد", equipment_id: 1, principal: 50000, pct: 10, start_date: "2026-12-01", method_in: "cash" });
-    // ربح المعدة: 1800 سركي − 200 (10% من 2000 يومية المقاول)
-    expect(call("equipment:summary", { equipment_id: 1, month: "2026-12" }).netProfit).toBe(1600);
-    expect(call("equipment:summary", { equipment_id: 1, month: "2026-11" }).netProfit).toBe(900);
+    const before = call("equipment:summary", { equipment_id: 1, month: "2026-12" }).netProfit;
+    const commBefore = makeShared(db).computeCommissionRows("2026-12").total;
+    // نسبة ١٠٪ من كوميشن حسن (الكوميشن = 100 في اليوم → 200 في الشهر)
+    const { id } = call("tempPartners:save", { name: "عم سيد", equipment_id: 1, principal: 50000, pct: 10, mode: "pct", start_date: "2026-12-01", method_in: "cash" });
+    expect(call("equipment:summary", { equipment_id: 1, month: "2026-12" }).netProfit).toBe(before); // أرباح المعدة زي ما هي
     const t = call("tempPartners:list", {})[0];
-    expect(t.rows.find((r: { month: string }) => r.month === "2026-12")).toMatchObject({ days: 2, base: 2000, share: 200 });
-    call("tempPartners:pay", { id, date: "2026-12-31", amount: 200, method: "cash", for_month: "2026-12" });
+    expect(t.rows.find((r: { month: string }) => r.month === "2026-12")).toMatchObject({ days: 2, base: 200, share: 20 });
+    expect(makeShared(db).computeCommissionRows("2026-12").total).toBeCloseTo(commBefore - 20, 5); // نصيبه اتخصم من كوميشن حسن
+    call("tempPartners:pay", { id, date: "2026-12-31", amount: 20, method: "cash", for_month: "2026-12" });
     call("tempPartners:returnPrincipal", { id, date: "2026-12-31", method: "cash" });
     const moves = call("treasury:monthMovements", { month: "2026-12" }).filter((m: { src: string }) => m.src.startsWith("temp_partner"));
-    expect(moves.map((m: { direction: string; amount: number }) => `${m.direction}:${m.amount}`).sort()).toEqual(["in:50000", "out:200", "out:50000"]);
+    expect(moves.map((m: { direction: string; amount: number }) => `${m.direction}:${m.amount}`).sort()).toEqual(["in:50000", "out:20", "out:50000"]);
     expect(call("tempPartners:list", {})[0]).toMatchObject({ owed: 0, principalOwed: 0 });
+  });
+
+  it("مبلغ ثابت في يوم الشغل بس، وأكبر من الكوميشن يطلع إيرور", () => {
+    const { db, call } = ops();
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
+    const log = (d: string, role: string, rate: number) => call("dailyLogs:upsert", { equipment_id: 1, date: d, role, shift_label: "", person_name: role === "contractor" ? "النور" : "", actual_hours: 8, base_hours: 8, day_rate: rate });
+    log("2026-12-02", "driver", 900); log("2026-12-02", "contractor", 1000);
+    log("2026-12-03", "driver", 900); log("2026-12-03", "contractor", 1000);
+    expect(() => call("tempPartners:save", { name: "س", equipment_id: 1, mode: "fixed", day_amount: 150, start_date: "2026-12-01" })).toThrow(/أكبر من كوميشن حسن/);
+    expect(() => call("tempPartners:save", { name: "س", equipment_id: 1, mode: "pct", pct: 120, start_date: "2026-12-01" })).toThrow(/١٠٠/);
+    call("tempPartners:save", { name: "س", equipment_id: 1, mode: "fixed", day_amount: 60, start_date: "2026-12-01" });
+    const row = call("tempPartners:list", {})[0].rows.find((r: { month: string }) => r.month === "2026-12");
+    expect(row).toMatchObject({ days: 2, base: 200, share: 120 }); // يومين شغل × 60
   });
 
   it("اسم الخزنة بيتغيّر، والبند المكتوب بإيدك بيتعمل تحت نوعه مرة واحدة بس", () => {

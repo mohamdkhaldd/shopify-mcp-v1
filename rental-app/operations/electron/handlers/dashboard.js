@@ -207,8 +207,6 @@ module.exports = function register(db, ipcMain, shared) {
         .all(e.id, month))
         expenseItems.set(x.name, (expenseItems.get(x.name) ?? 0) + x.amount);
       driverSalaries += driverSalaryForEquipment(db, e.id, month);
-      const temp = require("../calc").tempPartnerShares(db, e.id, month).reduce((t, x) => t + x.share, 0);
-      if (temp) expenseItems.set("شراكة مؤقتة", (expenseItems.get("شراكة مؤقتة") ?? 0) + temp);
       const p = equipmentMonthNetProfit(db, e.id, month);
       if (p !== 0) net.push({ label: e.name, amount: p });
     }

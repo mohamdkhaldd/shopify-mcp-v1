@@ -293,8 +293,7 @@ function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
     .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM monthly_expenses WHERE equipment_id = ? AND month = ?")
     .get(equipmentId, monthKey).total;
   const driverSalaryExpense = driverSalaryForEquipment(db, equipmentId, monthKey);
-  const temp = tempPartnerShares(db, equipmentId, monthKey).reduce((t, x) => t + x.share, 0);
-  return driverIncome + marketIncome - expense - driverSalaryExpense - temp;
+  return driverIncome + marketIncome - expense - driverSalaryExpense;
 }
 
 // تفصيل دخل معدة معينة مقسّم بالشيفت (سركي أساسي / وردية 2 / ...) — عرض بس،
@@ -329,8 +328,19 @@ function cached(name, fn) {
     return v;
   };
 }
-// الشراكة المؤقتة: نسبة من يومية المعدة (سعر المقاول، ولو مفيش مقاول السركي)
-// في الأيام اللي جوه مدة الشراكة. بترجع [{ tp, days, base, share }].
+// الشراكة المؤقتة: نصيب الشريك بيتاخد من كوميشن حسن على المعدة (مش من أرباح
+// الشركاء). نوعين: mode "fixed" = مبلغ في كل يوم فيه شغل (مش أكتر من كوميشن
+// اليوم ده)، أو mode "pct" = نسبة من كوميشن حسن على المعدة في مدة الشراكة.
+// بترجع [{ tp, days, base, share }] — base = كوميشن حسن في المدة.
+const sharedByDb = new WeakMap();
+function baseCommissionRows(db, month, equipmentId) {
+  let s = sharedByDb.get(db);
+  if (!s) {
+    s = require("./shared")(db);
+    sharedByDb.set(db, s);
+  }
+  return s.computeBaseCommissionRows(month, equipmentId).rows;
+}
 function _tempPartnerShares(db, equipmentId, month) {
   let tps = [];
   try {
@@ -339,24 +349,23 @@ function _tempPartnerShares(db, equipmentId, month) {
     return [];
   }
   if (!tps.length) return [];
-  const logs = db.prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND date LIKE ? AND role IN ('contractor', 'driver', 'market')").all(equipmentId, `${month}%`);
-  const byDate = new Map();
-  for (const l of logs) {
-    const d = byDate.get(l.date) ?? { contractor: 0, driver: 0, market: 0 };
-    d[l.role] += computeDayValue(l);
-    byDate.set(l.date, d);
-  }
+  const rows = baseCommissionRows(db, month, equipmentId);
   return tps.map((tp) => {
     const until = tp.returned_at || tp.end_date || "9999-12-31";
+    const work = new Map(); // يوم فيه شغل -> كوميشن اليوم
     let base = 0;
-    let days = 0;
-    for (const [date, d] of byDate) {
-      if (date < tp.start_date || date > until) continue;
-      const v = (d.contractor || d.driver) + d.market;
-      if (v > 0) days++;
-      base += v;
+    for (const r of rows) {
+      if (r.date < tp.start_date || r.date > until) continue;
+      base += r.commission;
+      if (r.source !== "expense") work.set(r.date, (work.get(r.date) ?? 0) + r.commission);
     }
-    return { tp, days, base, share: (base * tp.pct) / 100 };
+    let share = 0;
+    if (tp.mode === "fixed") {
+      for (const c of work.values()) if (c > 0) share += Math.min(tp.day_amount ?? 0, c);
+    } else {
+      share = (Math.max(0, base) * tp.pct) / 100;
+    }
+    return { tp, days: work.size, base, share };
   });
 }
 const tempPartnerShares = cached("tps", _tempPartnerShares);
@@ -364,4 +373,4 @@ const contractorMonthBreakdown = cached("cmb", _contractorMonthBreakdown);
 const driverSalaryForEquipment = cached("dse", _driverSalaryForEquipment);
 const equipmentMonthNetProfit = cached("emp", _equipmentMonthNetProfit);
 
-module.exports = { clearCalcCache, cached, tempPartnerShares, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };
+module.exports = { clearCalcCache, cached, tempPartnerShares, baseCommissionRows, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };

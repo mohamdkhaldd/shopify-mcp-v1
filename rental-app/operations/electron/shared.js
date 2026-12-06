@@ -1,4 +1,4 @@
-const { computeDayValue, computeDriverWageValue, getEmployeeStateForMonth, monthlyEmployeeGrossPay, equipmentDaysNote, driverSalaryForEquipment } = require("./calc");
+const { tempPartnerShares, computeDayValue, computeDriverWageValue, getEmployeeStateForMonth, monthlyEmployeeGrossPay, equipmentDaysNote, driverSalaryForEquipment } = require("./calc");
 
 // حسابات بيحتاجها أكتر من قسم (المرتبات، ملخص الشركاء، أرصدة الخزنة، …).
 // بتتبني مرة واحدة على قاعدة البيانات وبتتوزع على ملفات handlers/.
@@ -103,8 +103,11 @@ module.exports = function makeShared(db) {
   // كوميشن حسن كله — لو month اتبعت بيتفلتر عليه بس، لو من غيره (null) بيحسب
   // كل الوقت من أول ما اتسجلت أي بيانات — مستخدمة في شيت الكوميشن الشهري
   // وفي رصيد "خزنة حسن" الكلي.
-  function computeCommissionRows(month) {
-    const equipmentList = db.prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name").all();
+  function computeBaseCommissionRows(month, onlyEquipmentId) {
+    const equipmentList = db
+      .prepare("SELECT * FROM equipment ORDER BY COALESCE(sort_order, 999999), name")
+      .all()
+      .filter((e) => onlyEquipmentId == null || e.id === onlyEquipmentId);
     const rows = [];
 
     for (const equipment of equipmentList) {
@@ -176,6 +179,44 @@ module.exports = function makeShared(db) {
     rows.sort((a, b) => a.date.localeCompare(b.date));
     const total = rows.reduce((sum, r) => sum + r.commission, 0);
     return { rows, total };
+  }
+
+  // كوميشن حسن بعد نصيب الشركاء المؤقتين: نصيبهم بيتخصم من الكوميشن نفسه
+  // (صف بالسالب، source = "temp") مش من أرباح الشركاء.
+  function computeCommissionRows(month) {
+    const base = computeBaseCommissionRows(month);
+    let tps = [];
+    try {
+      tps = db.prepare("SELECT t.*, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id").all();
+    } catch {
+      return base;
+    }
+    if (!tps.length) return base;
+    const rows = [...base.rows];
+    const todayMonth = new Date().toISOString().slice(0, 7);
+    for (const tp of tps) {
+      let ms = [month];
+      if (!month) {
+        ms = [];
+        const endM = (tp.returned_at || tp.end_date || `${todayMonth}-01`).slice(0, 7);
+        let [y, m] = tp.start_date.slice(0, 7).split("-").map(Number);
+        const [ey, em] = endM.split("-").map(Number);
+        while (y < ey || (y === ey && m <= em)) {
+          ms.push(`${y}-${String(m).padStart(2, "0")}`);
+          if (++m > 12) {
+            m = 1;
+            y++;
+          }
+        }
+      }
+      for (const m of ms) {
+        const x = tempPartnerShares(db, tp.equipment_id, m).find((s) => s.tp.id === tp.id);
+        if (!x || !x.share) continue;
+        rows.push({ equipment_id: tp.equipment_id, equipment_name: tp.equipment_name, date: `${m}-01`, source: "temp", category_name: `شريك مؤقت — ${tp.name}`, commission: -x.share });
+      }
+    }
+    rows.sort((a, b) => a.date.localeCompare(b.date));
+    return { rows, total: rows.reduce((sum, r) => sum + r.commission, 0) };
   }
 
   // Partners dashboard (doc section 8): total due is each partner's share %
@@ -472,5 +513,5 @@ module.exports = function makeShared(db) {
       .reduce((sum, m) => sum + (m.direction === "in" ? m.amount : -m.amount), acc.opening_balance ?? 0);
   }
 
-  return { payrollSummary, computePairedCommission, pairKey, computeCommissionRows, equipmentAllTimeProfit, partnersSummary, ACCOUNT_NAME_AR, cashMovements, accountBalance };
+  return { payrollSummary, computePairedCommission, pairKey, computeCommissionRows, computeBaseCommissionRows, equipmentAllTimeProfit, partnersSummary, ACCOUNT_NAME_AR, cashMovements, accountBalance };
 };

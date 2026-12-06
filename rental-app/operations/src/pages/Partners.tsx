@@ -71,7 +71,7 @@ function RegularPartners() {
   );
 }
 
-// الشركاء: الدايمين، والشراكة المؤقتة (فلوس لفترة بنسبة من يومية معدة)
+// الشركاء: الدايمين، والشراكة المؤقتة (فلوس لفترة بنصيب من كوميشن حسن)
 export default function Partners() {
   const [tab, setTab] = useState<"partners" | "temp">("partners");
   return (

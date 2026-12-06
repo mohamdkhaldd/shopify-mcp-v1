@@ -1,7 +1,7 @@
-const { tempPartnerShares } = require("../calc");
+const { tempPartnerShares, baseCommissionRows } = require("../calc");
 
 // الشراكة المؤقتة: الفلوس اللي دخلت (من الشريك المؤقت)، نصيبه كل شهر من
-// يومية المعدة، اللي اتدفعله، ورجوع فلوسه في الآخر.
+// كوميشن حسن على المعدة (مبلغ في يوم الشغل أو نسبة)، اللي اتدفعله، ورجوع فلوسه.
 module.exports = function register(db, ipcMain) {
   const months = (from, to) => {
     const out = [];
@@ -56,11 +56,24 @@ module.exports = function register(db, ipcMain) {
   ipcMain.handle("tempPartners:save", (_e, t) => {
     if (!(t.name ?? "").trim()) throw new Error("اكتب الاسم");
     if (!t.equipment_id) throw new Error("اختار المعدة");
-    if (!(Number(t.pct) > 0)) throw new Error("اكتب النسبة");
     if (!t.start_date) throw new Error("اكتب تاريخ البداية");
-    const vals = [t.name.trim(), t.equipment_id, Number(t.principal) || 0, Number(t.pct), t.start_date, t.end_date || null, t.method_in || null, t.note?.trim() || null];
-    if (t.id) db.prepare("UPDATE temp_partners SET name = ?, equipment_id = ?, principal = ?, pct = ?, start_date = ?, end_date = ?, method_in = ?, note = ? WHERE id = ?").run(...vals, t.id);
-    else return { id: Number(db.prepare("INSERT INTO temp_partners (name, equipment_id, principal, pct, start_date, end_date, method_in, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(...vals).lastInsertRowid) };
+    const mode = t.mode === "fixed" ? "fixed" : "pct";
+    const pct = mode === "pct" ? Number(t.pct) : 0;
+    const dayAmount = mode === "fixed" ? Number(t.day_amount) : 0;
+    if (mode === "pct") {
+      if (!(pct > 0)) throw new Error("اكتب النسبة");
+      if (pct > 100) throw new Error("النسبة أكبر من ١٠٠٪ من كوميشن حسن");
+    } else {
+      if (!(dayAmount > 0)) throw new Error("اكتب المبلغ في اليوم");
+      // أكبر كوميشن ليوم شغل على المعدة دي — المبلغ مينفعش يعدّيه
+      const perDay = new Map();
+      for (const r of baseCommissionRows(db, null, Number(t.equipment_id))) if (r.source !== "expense") perDay.set(r.date, (perDay.get(r.date) ?? 0) + r.commission);
+      const max = Math.max(0, ...perDay.values());
+      if (max > 0 && dayAmount > max + 0.005) throw new Error(`المبلغ أكبر من كوميشن حسن على المعدة دي (أكبر يوم ${Math.round(max * 100) / 100})`);
+    }
+    const vals = [t.name.trim(), t.equipment_id, Number(t.principal) || 0, pct, mode, dayAmount, t.start_date, t.end_date || null, t.method_in || null, t.note?.trim() || null];
+    if (t.id) db.prepare("UPDATE temp_partners SET name = ?, equipment_id = ?, principal = ?, pct = ?, mode = ?, day_amount = ?, start_date = ?, end_date = ?, method_in = ?, note = ? WHERE id = ?").run(...vals, t.id);
+    else return { id: Number(db.prepare("INSERT INTO temp_partners (name, equipment_id, principal, pct, mode, day_amount, start_date, end_date, method_in, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals).lastInsertRowid) };
     return { id: t.id };
   });
   ipcMain.handle("tempPartners:delete", (_e, { id }) => {

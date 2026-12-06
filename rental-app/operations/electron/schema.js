@@ -632,6 +632,11 @@ function setupDatabase(db, { seed = true } = {}) {
     for_month TEXT,
     note TEXT
   )`);
+  // نوع نصيب الشريك المؤقت: pct = نسبة من كوميشن حسن على المعدة، fixed = مبلغ في كل يوم شغل
+  if (!db.prepare("PRAGMA table_info(temp_partners)").all().some((c) => c.name === "mode")) {
+    db.exec("ALTER TABLE temp_partners ADD COLUMN mode TEXT NOT NULL DEFAULT 'pct'");
+    db.exec("ALTER TABLE temp_partners ADD COLUMN day_amount REAL NOT NULL DEFAULT 0");
+  }
   // اسم الخزنة اللي بتختاره انت (بدل كاش/انستا باي…)
   if (!db.prepare("PRAGMA table_info(treasury_accounts)").all().some((c) => c.name === "label")) db.exec("ALTER TABLE treasury_accounts ADD COLUMN label TEXT");
   // المخزن: حاجات اتشرت ومتخزنة (مين اشتراها وشايلها فين)، وبتطلع منه على
