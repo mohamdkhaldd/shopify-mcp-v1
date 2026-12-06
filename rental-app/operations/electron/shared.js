@@ -229,7 +229,20 @@ module.exports = function makeShared(db) {
   // الدفع الفعلي، والمصروف بيدخل باللي اتدفع منه بس (الباقي في الآجل لحد ما
   // يتدفع). مرتب السواق المحسوب على المعدة باليوم مش هنا — هنا بس اللي
   // اتدفعله فعلًا (سلف/مكافآت/دفعات مرتب).
-  const ACCOUNT_NAME_AR = { wallet: "اكسيس باي", instapay: "انستا باي", cash: "كاش", vodafone_cash: "فودفون كاش" };
+  // اسم كل خزنة: اللي انت كاتبه (treasury_accounts.label) وإلا الاسم الأصلي
+  const DEFAULT_NAMES = { wallet: "اكسيس باي", instapay: "انستا باي", cash: "كاش", vodafone_cash: "فودفون كاش" };
+  const ACCOUNT_NAME_AR = new Proxy(DEFAULT_NAMES, {
+    get(target, key) {
+      if (typeof key !== "string") return undefined;
+      try {
+        const r = db.prepare("SELECT label FROM treasury_accounts WHERE name = ?").get(key);
+        if (r?.label) return r.label;
+      } catch {
+        /* الجدول لسه متعملش */
+      }
+      return target[key];
+    },
+  });
 
   function cashMovements(account) {
     const rows = [];
@@ -338,6 +351,17 @@ module.exports = function makeShared(db) {
           src_id: r.id,
         });
       });
+
+    // الشراكة المؤقتة: فلوسه دخلت، أرباحه طلعت، وفلوسه رجعتله
+    db.prepare("SELECT id, name, start_date, principal FROM temp_partners WHERE method_in = ?")
+      .all(account)
+      .forEach((r) => add(r.start_date, "in", `شراكة مؤقتة: فلوس من ${r.name}`, r.principal, { src: "temp_partners", src_id: r.id }));
+    db.prepare("SELECT id, name, returned_at, principal FROM temp_partners WHERE return_method = ? AND returned_at IS NOT NULL")
+      .all(account)
+      .forEach((r) => add(r.returned_at, "out", `شراكة مؤقتة: رجّعنا فلوس ${r.name}`, r.principal, { src: "temp_partners_return", src_id: r.id }));
+    db.prepare("SELECT p.id, p.date, p.amount, t.name FROM temp_partner_payments p JOIN temp_partners t ON t.id = p.temp_partner_id WHERE p.method = ?")
+      .all(account)
+      .forEach((r) => add(r.date, "out", `شراكة مؤقتة: أرباح ${r.name}`, r.amount, { src: "temp_partner_payments", src_id: r.id }));
 
     // المخزن: الحاجات اللي اتشرت واتخزنت
     db.prepare("SELECT id, date, item, qty, unit, unit_price FROM store_purchases WHERE method = ?")

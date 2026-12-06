@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import CategoryPicker from "../../components/CategoryPicker";
+import CategoryPicker, { resolveCategory } from "../../components/CategoryPicker";
 import { ExpenseCategory } from "../../api/types";
 import { ask } from "../../components/Dialogs";
 import Modal from "../../components/Modal";
@@ -125,7 +125,7 @@ function PartialExpenseForm({ onSaved }: { onSaved: () => void }) {
       equipment_id: Number(equipmentId),
       month: date.slice(0, 7),
       date,
-      category_id: categoryId ? Number(categoryId) : null,
+      category_id: await resolveCategory(categoryId),
       amount: t,
       payment_method: method,
       note: note || null,

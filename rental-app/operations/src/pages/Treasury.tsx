@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Icon from "../components/Icon";
 import Modal from "../components/Modal";
 import MonthPicker from "../components/equipment/MonthPicker";
-import { hassanApi, treasuryApi } from "../api/client";
+import { hassanApi, treasuryApi , treasuryRenameApi } from "../api/client";
 import MonthMovements from "./treasury/MonthMovements";
 import { person } from "../person";
 import { TreasuryExtras, TreasuryStatement, TreasurySummaryRow } from "../api/types";
@@ -35,7 +35,7 @@ function AccountCard({
         <div className="w-9 h-9 rounded-xl bg-primary-light text-primary flex items-center justify-center">
           <Icon name="treasury" className="w-4 h-4" />
         </div>
-        <div className="font-bold text-slate-800">{row.name_ar}</div>
+        <AccountName id={row.id} name={row.name_ar} />
       </div>
 
       <div className="text-xs text-slate-400">الرصيد دلوقتي</div>
@@ -551,5 +551,35 @@ export default function Treasury() {
       )}
       {movements && <MonthMovements month={month} direction={movements} onClose={() => setMovements(null)} onChanged={refresh} />}
     </div>
+  );
+}
+
+// اسم الخزنة: بتكتبه انت (زي «كاش المكتب» أو «فودافون أحمد»)
+function AccountName({ id, name }: { id: number; name: string }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  if (!editing)
+    return (
+      <div className="flex items-center gap-1.5">
+        <div className="font-bold text-slate-800">{name}</div>
+        <button onClick={() => { setValue(name); setEditing(true); }} className="no-print text-slate-400 hover:text-primary" title="غيّر اسم الخزنة" aria-label="غيّر اسم الخزنة">
+          <Icon name="edit" className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        await treasuryRenameApi.rename(id, value);
+        setEditing(false);
+        window.dispatchEvent(new Event("account-labels-changed"));
+      }}
+      className="flex items-center gap-1.5"
+    >
+      <input autoFocus value={value} onChange={(e) => setValue(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1 text-sm w-36" />
+      <button type="submit" className="rounded-lg bg-primary text-white px-2.5 py-1 text-xs font-bold">حفظ</button>
+      <button type="button" onClick={() => setEditing(false)} className="text-xs text-slate-500">إلغاء</button>
+    </form>
   );
 }

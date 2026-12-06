@@ -1,6 +1,6 @@
-import { FormEvent, useEffect, useState } from "react";
-import { groupLabel } from "../../utils/expenseGroups";
-import CategoryPicker from "../../components/CategoryPicker";
+import { FormEvent, Fragment, useEffect, useState } from "react";
+import { EXPENSE_GROUPS, GROUP_COLORS } from "../../utils/expenseGroups";
+import CategoryPicker, { resolveCategory } from "../../components/CategoryPicker";
 import EditRowButton from "../../components/EditRowButton";
 import { equipmentApi, expenseCategoriesApi, monthlyExpensesApi } from "../../api/client";
 import { DriverSalaryBreakdownRow, ExpenseCategory, MonthlyExpense } from "../../api/types";
@@ -26,6 +26,8 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
   const [expenses, setExpenses] = useState<MonthlyExpense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [driverSalaryBreakdown, setDriverSalaryBreakdown] = useState<DriverSalaryBreakdownRow[]>([]);
+  // نصيب الشراكة المؤقتة (محسوب من يومية المعدة) — بيظهر تحت «مصاريف إدارية»
+  const [tempShares, setTempShares] = useState<{ label: string; amount: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
@@ -41,7 +43,10 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
 
   const refresh = () => monthlyExpensesApi.list(equipmentId, month).then(setExpenses);
   const refreshDriverSalary = () =>
-    equipmentApi.summary(equipmentId, month).then((s) => setDriverSalaryBreakdown(s.driverSalaryBreakdown));
+    equipmentApi.summary(equipmentId, month).then((s) => {
+      setDriverSalaryBreakdown(s.driverSalaryBreakdown);
+      setTempShares((s.expenseGroups ?? []).find((g) => g.key === "admin")?.items.filter((x) => x.label.startsWith("شراكة مؤقتة")) ?? []);
+    });
 
   useEffect(() => {
     setLoading(true);
@@ -63,7 +68,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
       equipment_id: equipmentId,
       month,
       date,
-      category_id: Number(categoryId),
+      category_id: (await resolveCategory(categoryId)) as number,
       amount: Number(amount),
       payment_method: paymentMethod,
       note: note.trim() || null,
@@ -77,7 +82,8 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
     setPayee("");
     setNote("");
     setReceiptImage(null);
-    await refresh();
+    setCategoryId("");
+    await Promise.all([refresh(), expenseCategoriesApi.list().then(setCategories)]);
     onChanged?.();
   }
 
@@ -100,7 +106,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
   }
 
   const driverSalaryTotal = driverSalaryBreakdown.reduce((sum, d) => sum + d.amount, 0);
-  const total = expenses.reduce((sum, e) => sum + e.amount, 0) + driverSalaryTotal;
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0) + driverSalaryTotal + tempShares.reduce((t, x) => t + x.amount, 0);
 
   return (
     <div className="bg-white rounded-card shadow-card p-5">
@@ -230,11 +236,33 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
               </tr>
             </thead>
             <tbody>
-              {driverSalaryBreakdown.map((d) => (
-                <tr key={d.name} className="border-b border-slate-50 last:border-0 bg-slate-50/60">
+              {EXPENSE_GROUPS.map((g) => {
+                const rows = expenses.filter((exp) => (exp.category_grp ?? "petty") === g.key);
+                const drivers = g.key === "driver" ? driverSalaryBreakdown : [];
+                const temps = g.key === "admin" ? tempShares : [];
+                if (!rows.length && !drivers.length && !temps.length) return null;
+                const sub = rows.reduce((t, x) => t + x.amount, 0) + drivers.reduce((t, x) => t + x.amount, 0) + temps.reduce((t, x) => t + x.amount, 0);
+                const c = GROUP_COLORS[g.key];
+                return (
+                  <Fragment key={g.key}>
+                    <tr className="group-head" style={{ background: c.head, color: c.text }}>
+                      <td colSpan={2} className="py-1.5 px-2 font-extrabold">{g.label}</td>
+                      <td className="py-1.5 font-extrabold">{formatEGP(sub)}</td>
+                      <td colSpan={3} className="py-1.5 text-xs">{rows.length + drivers.length + temps.length} بند</td>
+                    </tr>
+                    {temps.map((x) => (
+                      <tr key={x.label} className="border-b border-white" style={{ background: c.row }}>
+                        <td className="py-2 text-slate-400">—</td>
+                        <td className="py-2 font-semibold text-slate-700">{x.label}</td>
+                        <td className="py-2 text-slate-600">{formatEGP(x.amount)}</td>
+                        <td className="py-2 text-slate-400" colSpan={3}>محسوبة من يومية المعدة — من صفحة الشركاء ← الشراكة المؤقتة</td>
+                      </tr>
+                    ))}
+                    {drivers.map((d) => (
+                <tr key={d.name} className="border-b border-white" style={{ background: c.row }}>
                   <td className="py-2 text-slate-400">—</td>
                   <td className="py-2 font-semibold text-slate-700">
-                    <span className="text-xs text-slate-400 font-normal">سائق ← </span>مرتب سائق: {d.name}
+                    مرتب سائق: {d.name}
                   </td>
                   <td className="py-2 text-slate-600">{formatEGP(d.amount)}</td>
                   <td className="py-2 text-slate-400">—</td>
@@ -242,11 +270,10 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
                   <td className="py-2"></td>
                 </tr>
               ))}
-              {expenses.map((exp) => (
-                <tr key={exp.id} className="border-b border-slate-50 last:border-0">
+                    {rows.map((exp) => (
+                <tr key={exp.id} className="border-b border-white" style={{ background: c.row }}>
                   <td className="py-2 text-slate-500">{exp.date ?? "—"}</td>
                   <td className="py-2 font-semibold text-slate-700">
-                    <span className="text-xs text-slate-400 font-normal">{groupLabel(exp.category_grp)} ← </span>
                     {exp.category_name ?? "—"}
                   </td>
                   <td className="py-2 text-slate-600 whitespace-nowrap">
@@ -290,10 +317,13 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
                   </td>
                 </tr>
               ))}
+                  </Fragment>
+                );
+              })}
             </tbody>
             <tfoot>
               <tr>
-                <td className="pt-3 text-sm font-bold text-slate-700" colSpan={2}>إجمالي الشهر</td>
+                <td className="pt-3 text-sm font-bold text-slate-700" colSpan={2}>المصروفات الكلية للشهر</td>
                 <td className="pt-3 text-sm font-bold text-rose-600">{formatEGP(total)}</td>
                 <td colSpan={3}></td>
               </tr>

@@ -38,6 +38,14 @@ module.exports = function register(db, ipcMain, shared) {
     return rows.map((r) => ({ ...r, name_ar: ACCOUNT_NAME_AR[r.name] ?? r.name }));
   });
 
+  ipcMain.handle("treasury:rename", (_e, { id, label }) => {
+    db.prepare("UPDATE treasury_accounts SET label = ? WHERE id = ?").run(String(label ?? "").trim() || null, id);
+    return { ok: true };
+  });
+  ipcMain.handle("treasury:labels", () =>
+    Object.fromEntries(db.prepare("SELECT name, label FROM treasury_accounts").all().map((r) => [r.name, r.label || ACCOUNT_NAME_AR[r.name] || r.name]))
+  );
+
   ipcMain.handle("treasury:setOpening", (_e, { id, opening_balance, opening_date }) => {
     db.prepare("UPDATE treasury_accounts SET opening_balance = ?, opening_date = ? WHERE id = ?").run(
       Number(opening_balance) || 0,
@@ -116,6 +124,7 @@ module.exports = function register(db, ipcMain, shared) {
     employee_deductions: { method: null },
     hassan_gold: { method: "method" },
     store_purchases: { method: "method" },
+    temp_partner_payments: { method: "method" },
   };
   // البيان بيتعدّل مع الحركة لو اتبعت (اسم العمود في كل جدول)
   const NOTE_COLUMN = { employee_deductions: "reason", treasury_transfers: null, transfer_fees: null, treasury_adjustments: "note" };

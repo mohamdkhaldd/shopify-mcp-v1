@@ -37,6 +37,12 @@ function groupTotals(db, equipmentId, month, driverSalary) {
     totals[g] += r.amount;
     subs[g].set(r.name, (subs[g].get(r.name) ?? 0) + r.amount);
   }
+  for (const x of require("./calc").tempPartnerShares(db, equipmentId, month)) {
+    if (!x.share) continue;
+    totals.admin += x.share;
+    const label = `شراكة مؤقتة — ${x.tp.name} (${x.tp.pct}%)`;
+    subs.admin.set(label, (subs.admin.get(label) ?? 0) + x.share);
+  }
   if (driverSalary) {
     totals.driver += driverSalary;
     subs.driver.set("مرتب السائق", (subs.driver.get("مرتب السائق") ?? 0) + driverSalary);

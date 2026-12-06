@@ -20,7 +20,7 @@ import Car from "./pages/Car";
 import Obligations from "./pages/Obligations";
 import Tax from "./pages/Tax";
 import Certificates from "./pages/Certificates";
-import { syncApi } from "./api/client";
+import { loadAccountLabels, syncApi } from "./api/client";
 import { SyncLoginBar, TabletUpdatePrompt } from "./components/DeviceBars";
 import ExpiredBar from "./components/ExpiredBar";
 import { navItems, navLabel, SectionId } from "./nav";
@@ -38,6 +38,13 @@ export default function App() {
   // عشان منضيعش حاجة المستخدم بيكتبها دلوقتي.
   const [remote, setRemote] = useState<{ count: number; devices: string[] } | null>(null);
   const [pageKey, setPageKey] = useState(0);
+  // أسماء الخزن (لو اتغيرت) — وبعدها الصفحة بتترسم بيها
+  useEffect(() => {
+    const reload = () => loadAccountLabels().then(() => setPageKey((k) => k + 1));
+    reload();
+    window.addEventListener("account-labels-changed", reload);
+    return () => window.removeEventListener("account-labels-changed", reload);
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const brand = useBrand();
   // the commission person's name is in many screens: they redraw when it changes

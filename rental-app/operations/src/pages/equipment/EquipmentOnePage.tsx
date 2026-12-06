@@ -5,6 +5,7 @@ import { formatEGP } from "../../utils/format";
 import { monthLabel } from "../../utils/months";
 import { person } from "../../person";
 import { PackageShell, Page } from "./PartnerPackage";
+import { GROUP_COLORS } from "../../utils/expenseGroups";
 
 // تقرير المعدة في ورقة A4 واحدة: السركي والمقاول يوم بيوم جنب بعض، المصروفات،
 // صافي الربح، وتوزيعه على الشركاء. لو الشهر طويل الصفحة بتصغر لوحدها.
@@ -161,9 +162,9 @@ function OnePage({ equipment, month, onReady }: { equipment: Equipment; month: s
             <table className="w-full text-[11px] mt-1">
               <tbody>
                 {(s.expenseGroups ?? []).map((g) => (
-                  <tr key={g.key} className={g.amount ? "" : "text-slate-300"}>
+                  <tr key={g.key} className={g.amount ? "" : "text-slate-300"} style={g.amount ? { background: GROUP_COLORS[g.key]?.row } : undefined}>
                     <td className={td}>
-                      <b>{g.label}</b>
+                      <b style={g.amount ? { color: GROUP_COLORS[g.key]?.text } : undefined}>{g.label}</b>
                       {g.items.length > 0 && <span className="text-slate-500"> — {g.items.map((x) => `${x.label} ${n(x.amount)}`).join("، ")}</span>}
                     </td>
                     <td className={`${td} text-end font-semibold`}>{n(g.amount)}</td>

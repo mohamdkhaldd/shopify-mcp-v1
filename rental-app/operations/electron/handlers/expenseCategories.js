@@ -9,6 +9,17 @@ module.exports = function register(db, ipcMain, shared) {
     db.prepare("SELECT * FROM expense_categories ORDER BY name").all()
   );
   ipcMain.handle("expenseCategories:groups", () => EXPENSE_GROUPS);
+  // بتكتب اسم البند بنفسك: لو موجود تحت النوع ده بنستخدمه، لو مش موجود بنعمله
+  ipcMain.handle("expenseCategories:ensure", (_e, { grp, name }) => {
+    const n = String(name ?? "").trim();
+    if (!n) throw new Error("اكتب البند");
+    const g = grpOf(grp, n);
+    const found = db.prepare("SELECT * FROM expense_categories WHERE name = ? AND COALESCE(grp, 'petty') = ?").get(n, g) ?? db.prepare("SELECT * FROM expense_categories WHERE name = ?").get(n);
+    if (found) return found.id;
+    const id = db.prepare("INSERT INTO expense_categories (name, counts_as_commission, own_fund, grp) VALUES (?, 0, 0, ?)").run(n, g).lastInsertRowid;
+    pushToCloud("expense_categories", id, { name: n, counts_as_commission: false, own_fund: false, grp: g });
+    return Number(id);
+  });
   ipcMain.handle("expenseCategories:setGroup", (_e, { id, grp }) => {
     if (!GROUP_KEYS.includes(grp)) throw new Error("مش فاهم النوع");
     db.prepare("UPDATE expense_categories SET grp = ? WHERE id = ?").run(grp, id);

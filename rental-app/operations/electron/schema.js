@@ -586,6 +586,32 @@ function setupDatabase(db, { seed = true } = {}) {
   // دفعة المقاول "عن شهر كذا" (فاضي = تسدد الأقدم الأول).
   const contractorPayCols = db.prepare("PRAGMA table_info(contractor_payments)").all().map((c) => c.name);
   if (!contractorPayCols.includes("for_month")) db.exec("ALTER TABLE contractor_payments ADD COLUMN for_month TEXT");
+  // الشراكة المؤقتة: حد إداك فلوس لفترة، وبتطلعله نسبة من يومية معدة لحد ما
+  // ترجعله فلوسه. النسبة بتتخصم من ربح المعدة زي الكوميشن (قبل الشركاء).
+  db.exec(`CREATE TABLE IF NOT EXISTS temp_partners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    principal REAL NOT NULL DEFAULT 0,
+    pct REAL NOT NULL,
+    start_date TEXT NOT NULL,
+    end_date TEXT,
+    method_in TEXT,
+    returned_at TEXT,
+    return_method TEXT,
+    note TEXT
+  )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS temp_partner_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    temp_partner_id INTEGER NOT NULL REFERENCES temp_partners(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    amount REAL NOT NULL,
+    method TEXT,
+    for_month TEXT,
+    note TEXT
+  )`);
+  // اسم الخزنة اللي بتختاره انت (بدل كاش/انستا باي…)
+  if (!db.prepare("PRAGMA table_info(treasury_accounts)").all().some((c) => c.name === "label")) db.exec("ALTER TABLE treasury_accounts ADD COLUMN label TEXT");
   // المخزن: حاجات اتشرت ومتخزنة (مين اشتراها وشايلها فين)، وبتطلع منه على
   // معدة (مصروف عليها) أو عهدة عينية لحد. العهد العينية: عدة/أدوات مع حد.
   db.exec(`CREATE TABLE IF NOT EXISTS store_purchases (

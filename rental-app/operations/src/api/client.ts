@@ -334,6 +334,7 @@ export const expenseCategoriesApi = {
   create: (name: string, counts_as_commission = false, own_fund = false, grp?: string): Promise<ExpenseCategory> =>
     invoke("expenseCategories:create", { name, counts_as_commission, own_fund, grp }),
   setGroup: (id: number, grp: string) => invoke("expenseCategories:setGroup", { id, grp }),
+  ensure: (grp: string, name: string): Promise<number> => invoke("expenseCategories:ensure", { grp, name }),
   update: (id: number, name: string, counts_as_commission: boolean, own_fund = false): Promise<ExpenseCategory> =>
     invoke("expenseCategories:update", { id, name, counts_as_commission, own_fund }),
   remove: (id: number): Promise<void> => invoke("expenseCategories:delete", { id }),
@@ -799,6 +800,45 @@ export const custodyItemsApi = {
   create: (p: Partial<CustodyItem>) => invoke("custodyItems:create", p),
   giveBack: (id: number, date?: string) => invoke("custodyItems:return", { id, date }),
   remove: (id: number) => invoke("custodyItems:delete", { id }),
+};
+
+export async function loadAccountLabels() {
+  try {
+    const { setAccountLabels } = await import("../utils/paymentMethods");
+    setAccountLabels(await rawInvoke("treasury:labels"));
+  } catch {
+    /* البرنامج القديم */
+  }
+}
+export const treasuryRenameApi = { rename: (id: number, label: string) => invoke("treasury:rename", { id, label }) };
+
+export interface TempPartner {
+  id: number;
+  name: string;
+  equipment_id: number;
+  equipment_name: string;
+  principal: number;
+  pct: number;
+  start_date: string;
+  end_date: string | null;
+  method_in: string | null;
+  returned_at: string | null;
+  note: string | null;
+  rows: { month: string; days: number; base: number; share: number; paid: number; remaining: number }[];
+  payments: { id: number; date: string; amount: number; method: string | null; for_month: string | null }[];
+  shareTotal: number;
+  paidTotal: number;
+  owed: number;
+  principalOwed: number;
+}
+export const tempPartnersApi = {
+  list: (): Promise<TempPartner[]> => invoke("tempPartners:list"),
+  save: (t: Partial<TempPartner>) => invoke("tempPartners:save", t),
+  remove: (id: number) => invoke("tempPartners:delete", { id }),
+  pay: (p: { id: number; date: string; amount: number; method: string; for_month?: string }) => invoke("tempPartners:pay", p),
+  deletePayment: (id: number) => invoke("tempPartners:deletePayment", { id }),
+  returnPrincipal: (id: number, date: string, method: string) => invoke("tempPartners:returnPrincipal", { id, date, method }),
+  undoReturn: (id: number) => invoke("tempPartners:undoReturn", { id }),
 };
 
 export const orderApi = {

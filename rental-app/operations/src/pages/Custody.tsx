@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import CategoryPicker from "../components/CategoryPicker";
+import CategoryPicker, { resolveCategory } from "../components/CategoryPicker";
 import { ask } from "../components/Dialogs";
 import Icon from "../components/Icon";
 import PrintButton from "../components/PrintButton";
@@ -111,7 +111,7 @@ function CustodyPanel({
         description,
         target,
         equipment_id: target === "equipment" && equipmentId ? Number(equipmentId) : null,
-        category_id: target === "equipment" && categoryId ? Number(categoryId) : null,
+        category_id: target === "equipment" ? await resolveCategory(categoryId) : null,
         supplier_name: target === "supplier" ? supplierName : null,
         car_kind: target === "car" ? carKind : null,
         employee_id: (target === "advance" || target === "salary") && employeeId ? Number(employeeId) : null,

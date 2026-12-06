@@ -19,7 +19,8 @@ module.exports = function register(db, ipcMain, shared) {
     const income = driverIncome + marketIncome;
     const driverSalaryBreakdown = driverSalaryBreakdownForEquipment(db, equipment_id, month);
     const driverSalaryExpense = driverSalaryBreakdown.reduce((sum, d) => sum + d.amount, 0);
-    const manualExpenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0);
+    const tempShare = require("../calc").tempPartnerShares(db, equipment_id, month).reduce((t, x) => t + x.share, 0);
+    const manualExpenseTotal = expenses.reduce((sum, e) => sum + e.amount, 0) + tempShare;
     const expenseTotal = manualExpenseTotal + driverSalaryExpense;
     const netProfit = income - expenseTotal;
 

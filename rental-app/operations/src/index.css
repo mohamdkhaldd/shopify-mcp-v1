@@ -314,3 +314,9 @@ body {
 button:focus:not(:focus-visible) { outline: none; }
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible { outline: 2px solid rgb(var(--accent) / 0.6); outline-offset: 2px; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: rgb(var(--accent)); box-shadow: 0 0 0 3px rgb(var(--accent) / 0.15); }
+
+/* ألوان أنواع المصروفات بتطلع في الطباعة والـ PDF */
+tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="background"] {
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}

@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import CompanyLogo from "../../components/CompanyLogo";
 import { useBrand } from "../../brand";
@@ -6,6 +6,7 @@ import { dailyLogsApi, equipmentApi, equipmentShiftsApi, monthlyExpensesApi, pap
 import { DailyLog, Equipment, EquipmentSummary, MonthlyExpense, PaperSheet } from "../../api/types";
 import { formatEGP } from "../../utils/format";
 import { monthLabel } from "../../utils/months";
+import { EXPENSE_GROUPS, GROUP_COLORS } from "../../utils/expenseGroups";
 
 interface PackageData {
   summary: EquipmentSummary;
@@ -221,27 +222,42 @@ export function EquipmentPages({
                 </tr>
               </thead>
               <tbody>
-                {s.driverSalaryBreakdown.map((b) => (
-                  <tr key={`sal-${b.name}`}>
-                    <td className={td}>—</td>
-                    <td className={td}>مرتب السائق</td>
-                    <td className={td}>{b.name}</td>
-                    <td className={`${td} font-semibold`}>{formatEGP(b.amount)}</td>
-                  </tr>
-                ))}
-                {data.expenses.map((e) => (
-                  <tr key={e.id}>
-                    <td className={td}>{e.date ?? e.month}</td>
-                    <td className={td}>{e.category_name ?? "مصروف"}</td>
-                    <td className={td}>{[e.note, e.payee].filter(Boolean).join(" — ")}</td>
-                    <td className={`${td} font-semibold`}>{formatEGP(e.amount)}</td>
-                  </tr>
-                ))}
+                {EXPENSE_GROUPS.map((g) => {
+                  const rows = data.expenses.filter((e) => (e.category_grp ?? "petty") === g.key);
+                  const drivers = g.key === "driver" ? s.driverSalaryBreakdown : [];
+                  if (!rows.length && !drivers.length) return null;
+                  const c = GROUP_COLORS[g.key];
+                  const sub = rows.reduce((t, x) => t + x.amount, 0) + drivers.reduce((t, x) => t + x.amount, 0);
+                  return (
+                    <Fragment key={g.key}>
+                      <tr className="group-head" style={{ background: c.head, color: c.text }}>
+                        <td colSpan={3} className="py-1.5 px-1 font-extrabold">{g.label}</td>
+                        <td className="py-1.5 px-1 font-extrabold">{formatEGP(sub)}</td>
+                      </tr>
+                      {drivers.map((b) => (
+                        <tr key={`sal-${b.name}`} style={{ background: c.row }}>
+                          <td className={td}>—</td>
+                          <td className={td}>مرتب السائق</td>
+                          <td className={td}>{b.name}</td>
+                          <td className={`${td} font-semibold`}>{formatEGP(b.amount)}</td>
+                        </tr>
+                      ))}
+                      {rows.map((e) => (
+                        <tr key={e.id} style={{ background: c.row }}>
+                          <td className={td}>{e.date ?? e.month}</td>
+                          <td className={td}>{e.category_name ?? "مصروف"}</td>
+                          <td className={td}>{[e.note, e.payee].filter(Boolean).join(" — ")}</td>
+                          <td className={`${td} font-semibold`}>{formatEGP(e.amount)}</td>
+                        </tr>
+                      ))}
+                    </Fragment>
+                  );
+                })}
               </tbody>
               <tfoot>
                 <tr>
                   <td colSpan={3} className="pt-2 font-bold">
-                    إجمالي المصروفات
+                    المصروفات الكلية
                   </td>
                   <td className="pt-2 font-extrabold">{formatEGP(s.driverSalaryExpense + expensesTotal)}</td>
                 </tr>

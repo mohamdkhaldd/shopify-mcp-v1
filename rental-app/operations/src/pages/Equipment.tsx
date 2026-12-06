@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import ReorderButton from "../components/ReorderButton";
+import { useDragSort } from "../components/useDragSort";
 import Icon from "../components/Icon";
 import { equipmentApi } from "../api/client";
 import { Equipment as EquipmentType, EquipmentSheetMismatch } from "../api/types";
@@ -14,6 +14,7 @@ export default function Equipment() {
   const [mismatches, setMismatches] = useState<Map<number, EquipmentSheetMismatch["months"]>>(new Map());
 
   const load = () => equipmentApi.list().then(setItems).finally(() => setLoading(false));
+  const sort = useDragSort(items, "equipment", load);
   useEffect(() => {
     load();
   }, []);
@@ -36,7 +37,6 @@ export default function Equipment() {
           <h1 className="text-2xl font-extrabold text-slate-900">المعدات</h1>
           <p className="text-sm text-slate-500 mt-1">اختر معدة عشان تدخل السركي والمقاول والمصروفات وتشوف الأرباح.</p>
         </div>
-        <ReorderButton table="equipment" label="المعدات" items={items.map((c) => ({ id: c.id, name: c.name }))} onSaved={load} />
       </div>
 
       {loading ? (
@@ -46,15 +46,17 @@ export default function Equipment() {
           لسه مفيش معدات مسجلة. ضيفها من صفحة الإعدادات الأول.
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {items.map((eq) => {
+        <div {...sort.containerProps} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {sort.list.map((eq) => {
             const missing = mismatches.get(eq.id);
             return (
             <button
               key={eq.id}
+              {...sort.itemProps(eq.id)}
               onClick={() => setSelected(eq)}
               className={[
                 "rounded-card shadow-card p-5 text-start transition-shadow",
+                sort.isDragging(eq.id) ? "ring-2 ring-primary scale-[1.02] shadow-lg" : "",
                 missing
                   ? "bg-rose-50 ring-2 ring-rose-400 hover:ring-rose-500"
                   : "bg-white hover:ring-2 hover:ring-primary/30",
@@ -69,6 +71,7 @@ export default function Equipment() {
                 >
                   <Icon name="equipment" className="w-5 h-5" />
                 </div>
+                <span {...sort.handleProps(eq.id)}>☰</span>
                 {missing && <span className="text-xs font-bold text-rose-600">شيت ناقص</span>}
               </div>
               <div className="mt-3 font-bold text-slate-800">{eq.name}</div>

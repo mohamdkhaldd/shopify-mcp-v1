@@ -1,5 +1,5 @@
 import { Fragment, FormEvent, useEffect, useState } from "react";
-import ReorderButton from "../components/ReorderButton";
+import { useDragSort } from "../components/useDragSort";
 import EditRowButton from "../components/EditRowButton";
 import MonthPicker from "../components/equipment/MonthPicker";
 import Icon from "../components/Icon";
@@ -487,6 +487,7 @@ export default function Salaries() {
     setRows(showAll ? allRows : allRows.filter((r) => r.active !== false));
   }, [allRows, showAll]);
   const hiddenCount = allRows.filter((r) => r.active === false).length;
+  const sort = useDragSort(rows, "employees", refresh);
 
   useEffect(() => {
     setLoading(true);
@@ -507,7 +508,6 @@ export default function Salaries() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <ReorderButton table="employees" label="السواقين" items={allRows.map((r) => ({ id: r.id, name: r.name }))} onSaved={refresh} />
           <MonthPicker month={month} onChange={setMonth} />
         </div>
       </div>
@@ -540,11 +540,12 @@ export default function Salaries() {
                 <th className="text-start font-semibold py-2">الباقي</th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map((row) => (
+            <tbody {...sort.containerProps}>
+              {sort.list.map((row) => (
                 <Fragment key={row.id}>
-                  <tr className="no-print border-b border-slate-50 last:border-0">
-                    <td className="py-2.5">
+                  <tr {...sort.itemProps(row.id)} className={`no-print border-b border-slate-50 last:border-0 ${sort.isDragging(row.id) ? "bg-primary-light" : ""}`}>
+                    <td className="py-2.5 flex items-center gap-1">
+                      <span {...sort.handleProps(row.id)}>☰</span>
                       <button
                         onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
                         className="flex items-center gap-2 font-semibold text-slate-700 hover:text-primary"

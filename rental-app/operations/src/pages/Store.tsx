@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { StoreMove, StorePurchase, StoreStock, equipmentApi, expenseCategoriesApi, storeApi } from "../api/client";
 import { ExpenseCategory } from "../api/types";
 import Modal from "../components/Modal";
-import CategoryPicker from "../components/CategoryPicker";
+import CategoryPicker, { resolveCategory } from "../components/CategoryPicker";
 import PrintButton from "../components/PrintButton";
 import { PrintHeader } from "../components/PrintSignoff";
 import { ask } from "../components/Dialogs";
@@ -329,7 +329,7 @@ function IssueDialog({ stock, onClose, onDone }: { stock: StoreStock; onClose: (
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      await storeApi.issue({ item: stock.item, qty: Number(qty), date, kind, equipment_id: eqId ? Number(eqId) : undefined, category_id: cat ? Number(cat) : null, holder, note });
+      await storeApi.issue({ item: stock.item, qty: Number(qty), date, kind, equipment_id: eqId ? Number(eqId) : undefined, category_id: await resolveCategory(cat), holder, note });
       onDone();
     } catch (x) {
       setError((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));

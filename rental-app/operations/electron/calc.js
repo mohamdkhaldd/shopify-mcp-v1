@@ -293,7 +293,8 @@ function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
     .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM monthly_expenses WHERE equipment_id = ? AND month = ?")
     .get(equipmentId, monthKey).total;
   const driverSalaryExpense = driverSalaryForEquipment(db, equipmentId, monthKey);
-  return driverIncome + marketIncome - expense - driverSalaryExpense;
+  const temp = tempPartnerShares(db, equipmentId, monthKey).reduce((t, x) => t + x.share, 0);
+  return driverIncome + marketIncome - expense - driverSalaryExpense - temp;
 }
 
 // تفصيل دخل معدة معينة مقسّم بالشيفت (سركي أساسي / وردية 2 / ...) — عرض بس،
@@ -328,8 +329,39 @@ function cached(name, fn) {
     return v;
   };
 }
+// الشراكة المؤقتة: نسبة من يومية المعدة (سعر المقاول، ولو مفيش مقاول السركي)
+// في الأيام اللي جوه مدة الشراكة. بترجع [{ tp, days, base, share }].
+function _tempPartnerShares(db, equipmentId, month) {
+  let tps = [];
+  try {
+    tps = db.prepare("SELECT * FROM temp_partners WHERE equipment_id = ?").all(equipmentId);
+  } catch {
+    return [];
+  }
+  if (!tps.length) return [];
+  const logs = db.prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND date LIKE ? AND role IN ('contractor', 'driver', 'market')").all(equipmentId, `${month}%`);
+  const byDate = new Map();
+  for (const l of logs) {
+    const d = byDate.get(l.date) ?? { contractor: 0, driver: 0, market: 0 };
+    d[l.role] += computeDayValue(l);
+    byDate.set(l.date, d);
+  }
+  return tps.map((tp) => {
+    const until = tp.returned_at || tp.end_date || "9999-12-31";
+    let base = 0;
+    let days = 0;
+    for (const [date, d] of byDate) {
+      if (date < tp.start_date || date > until) continue;
+      const v = (d.contractor || d.driver) + d.market;
+      if (v > 0) days++;
+      base += v;
+    }
+    return { tp, days, base, share: (base * tp.pct) / 100 };
+  });
+}
+const tempPartnerShares = cached("tps", _tempPartnerShares);
 const contractorMonthBreakdown = cached("cmb", _contractorMonthBreakdown);
 const driverSalaryForEquipment = cached("dse", _driverSalaryForEquipment);
 const equipmentMonthNetProfit = cached("emp", _equipmentMonthNetProfit);
 
-module.exports = { clearCalcCache, cached, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };
+module.exports = { clearCalcCache, cached, tempPartnerShares, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };
