@@ -5,7 +5,6 @@ import { ask } from "../../components/Dialogs";
 import Icon from "../../components/Icon";
 import { formatEGP } from "../../utils/format";
 import { monthLabel } from "../../utils/months";
-import { HASSAN_METHODS } from "../../utils/paymentMethods";
 
 const n = (v: number) => (Math.abs(v) < 0.5 ? "—" : Math.round(v).toLocaleString("en-US"));
 const mName = (m: string) => `${monthLabel(m)} ${m.slice(0, 4)}`;
@@ -135,16 +134,6 @@ function RentalDialog({ r, units, onClose, onDone }: { r: Partial<HassanRental>;
             <input type="number" min="0" step="any" value={f[b.k] ?? ""} onChange={(e) => setF({ ...f, [b.k]: Number(e.target.value) })} className={cls} />
           </label>
         ))}
-        <label className="grid gap-1 font-semibold text-slate-600">
-          اتدفع من
-          <select value={f.method ?? "hassan"} onChange={(e) => setF({ ...f, method: e.target.value })} className={cls}>
-            {HASSAN_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        </label>
         {error && <div className="sm:col-span-3 text-rose-600 font-semibold">{error}</div>}
         <div className="sm:col-span-3 flex gap-2">
           <button type="submit" className="flex-1 bg-primary text-white rounded-lg py-2.5 font-bold">
@@ -279,7 +268,7 @@ export function InstallmentsTable({ month }: { month: string }) {
 
 function PayInstallmentDialog({ title, amount, onClose, onPay }: { title: string; amount: number; onClose: () => void; onPay: (date: string, method: string) => Promise<void> }) {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [method, setMethod] = useState("hassan");
+  const method = "hassan";
   const [error, setError] = useState("");
   const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-full";
   return (
@@ -299,16 +288,6 @@ function PayInstallmentDialog({ title, amount, onClose, onPay }: { title: string
         <label className="grid gap-1 font-semibold text-slate-600">
           تاريخ الدفع
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cls} />
-        </label>
-        <label className="grid gap-1 font-semibold text-slate-600">
-          اتدفع من
-          <select value={method} onChange={(e) => setMethod(e.target.value)} className={cls}>
-            {HASSAN_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
         </label>
         {error && <div className="text-rose-600 font-semibold">{error}</div>}
         <button type="submit" className="bg-primary text-white rounded-lg py-2.5 font-bold">
@@ -448,7 +427,7 @@ function RepayMonthDialog({ loan, month, grams: g0, onClose, onDone }: { loan: G
   const [grams, setGrams] = useState(String(g0));
   const [price, setPrice] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [method, setMethod] = useState("hassan");
+  const method = "hassan";
   const [error, setError] = useState("");
   const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-full";
   const gain = Number(grams) > 0 && Number(price) > 0 ? (borrow ? 1 : -1) * Number(grams) * (loan.price - Number(price)) : null;
@@ -478,17 +457,6 @@ function RepayMonthDialog({ loan, month, grams: g0, onClose, onDone }: { loan: G
         <label className="grid gap-1 font-semibold text-slate-600">
           التاريخ
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cls} />
-        </label>
-        <label className="grid gap-1 font-semibold text-slate-600">
-          {borrow ? "الفلوس طلعت من" : "الفلوس دخلت في"}
-          <select value={method} onChange={(e) => setMethod(e.target.value)} className={cls}>
-            {HASSAN_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-            <option value="">دهب بس — مفيش فلوس</option>
-          </select>
         </label>
         {gain != null && (
           <div className="text-base font-bold">

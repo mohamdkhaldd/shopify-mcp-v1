@@ -5,7 +5,7 @@ import { HassanBalance, HassanLedgerEntry, HassanLedgerType, HassanPartyBalance 
 import { monthLabel } from "../../utils/months";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { HASSAN_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
+import { paymentMethodLabel } from "../../utils/paymentMethods";
 import { ledgerTypes, typeLabel } from "./ledgerTypes";
 
 function LedgerEntryRow({ e, onChanged }: { e: HassanLedgerEntry; onChanged: () => void }) {
@@ -50,13 +50,7 @@ function LedgerEntryRow({ e, onChanged }: { e: HassanLedgerEntry; onChanged: () 
           <input value={draft.description ?? ""} onChange={(x) => set({ description: x.target.value })} className={`${cls} w-28`} />
         </td>
         <td className="py-1.5">
-          <select value={draft.method ?? "hassan"} onChange={(x) => set({ method: x.target.value })} className={cls}>
-            {HASSAN_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+          
         </td>
         <td className="py-1.5 whitespace-nowrap">
           <button onClick={save} className="text-xs text-primary font-semibold me-2">
@@ -121,8 +115,7 @@ export default function LedgerTab({ month }: { month: string }) {
   const [partyName, setPartyName] = useState("");
   const [description, setDescription] = useState("");
   // من/لـ أنهي حساب في خزنة الشركة.
-  const [method, setMethod] = useState("hassan");
-  const cashIn = type === "loan" || type === "collection";
+  const method = "hassan";
   const [openParty, setOpenParty] = useState<string | null>(null);
   const [partyRows, setPartyRows] = useState<HassanLedgerEntry[]>([]);
   const loadParty = (name: string) => hassanApi.partyEntries(name).then(setPartyRows);
@@ -302,16 +295,6 @@ export default function LedgerTab({ month }: { month: string }) {
               onChange={(e) => setDescription(e.target.value)}
               className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
             />
-          </div>
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">الفلوس {cashIn ? "دخلت الخزنة في" : "طلعت من الخزنة من"}</label>
-            <select value={method} onChange={(e) => setMethod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white">
-              {HASSAN_METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
           </div>
           <button type="submit" className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold hover:bg-primary-dark">
             إضافة

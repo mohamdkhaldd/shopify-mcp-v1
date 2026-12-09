@@ -4,7 +4,6 @@ import { HassanExpenseKind, HassanTreasuryExpense } from "../../api/types";
 import { monthLabel } from "../../utils/months";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { HASSAN_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
 
 const SHEET: Record<HassanExpenseKind, { title: string; hint: string; placeholder: string }> = {
   ops: { title: "مصاريف التشغيل", hint: "أي حاجة بيصرفها على الشغل من خزنته", placeholder: "زي: بنزين، أكل العمال، عدة" },
@@ -21,7 +20,7 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
   const [description, setDescription] = useState("");
-  const [method, setMethod] = useState("hassan");
+  const method = "hassan";
 
   const refresh = () => {
     hassanApi.treasuryList(month, kind).then(setEntries);
@@ -57,7 +56,7 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
       <div className="bg-white rounded-card shadow-card p-5">
         <h2 className="font-bold text-slate-800 mb-1">{sheet.title} — {monthLabel(month)}</h2>
         <p className="text-xs text-slate-400 mb-4">
-          اللي {person()} {sheet.hint} — بيطلع من الحساب اللي تختاره في خزنة الشركة، وبيتخصم من كوميشنه.
+          اللي {person()} {sheet.hint} — بيطلع من خزنته وبيتخصم من كوميشنه.
         </p>
         <form onSubmit={handleAdd} className="no-print flex flex-wrap items-end gap-2 mb-4 pb-4 border-b border-slate-100">
           <div>
@@ -101,16 +100,6 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
               className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
             />
           </div>
-          <div>
-            <label className="block text-xs text-slate-400 mb-1">طالع من</label>
-            <select value={method} onChange={(e) => setMethod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white">
-              {HASSAN_METHODS.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </div>
           <button type="submit" className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold hover:bg-primary-dark">
             إضافة
           </button>
@@ -125,7 +114,6 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
                 <th className="text-start font-semibold py-1.5">التاريخ</th>
                 <th className="text-start font-semibold py-1.5">البند</th>
                 <th className="text-start font-semibold py-1.5">التفاصيل</th>
-                <th className="text-start font-semibold py-1.5">طالع من</th>
                 <th className="text-start font-semibold py-1.5">القيمة</th>
                 <th></th>
               </tr>
@@ -136,7 +124,6 @@ export default function ExpensesTab({ month, kind = "ops" }: { month: string; ki
                   <td className="py-1.5 text-slate-500 whitespace-nowrap">{e.date}</td>
                   <td className="py-1.5 font-semibold text-slate-700">{e.category || e.description}</td>
                   <td className="py-1.5 text-slate-500">{e.description !== (e.category || e.description) ? e.description : ""}</td>
-                  <td className="py-1.5 text-slate-500">{e.computed ? "—" : e.method ? paymentMethodLabel(e.method) : "قديم"}</td>
                   <td className="py-1.5 font-semibold text-rose-600 whitespace-nowrap">{formatEGP(e.amount)}</td>
                   <td className="py-1.5 text-end">
                     {e.computed ? (

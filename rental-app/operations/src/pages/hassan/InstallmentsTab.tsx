@@ -5,7 +5,6 @@ import { installmentsApi } from "../../api/client";
 import { HassanInstallment } from "../../api/types";
 import { person } from "../../person";
 import { formatEGP } from "../../utils/format";
-import { HASSAN_METHODS } from "../../utils/paymentMethods";
 
 function todayISO(): string {
   const d = new Date();
@@ -22,7 +21,7 @@ function dueText(days: number) {
 const inputCls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white";
 
 function InstallmentCard({ inst, onChanged }: { inst: HassanInstallment; onChanged: () => void }) {
-  const [method, setMethod] = useState("hassan");
+  const method = "hassan";
   const [date, setDate] = useState(todayISO());
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(inst.title);
@@ -130,13 +129,7 @@ function InstallmentCard({ inst, onChanged }: { inst: HassanInstallment; onChang
       {!inst.done && (
         <div className="no-print flex flex-wrap items-center gap-2">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
-          <select value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}>
-            {HASSAN_METHODS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+          
           <button onClick={pay} className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold hover:bg-primary-dark">
             ✓ دفعت القسط ({formatEGP(inst.amount)})
           </button>

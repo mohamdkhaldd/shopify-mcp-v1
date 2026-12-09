@@ -7,7 +7,6 @@ import { AttendanceRow, AttendanceStatus, HassanWorker, HassanWorkerEntry, Hassa
 import { monthLabel } from "../../utils/months";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { HASSAN_METHODS } from "../../utils/paymentMethods";
 
 function WorkerEntryForm({
   type,
@@ -33,9 +32,8 @@ function WorkerEntryForm({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
-  const [method, setMethod] = useState("hassan");
+  const method = "hassan";
   // الدفعة والسلفة فلوس طالعة من خزنة الشركة (من الكوميشن) — من أنهي حساب.
-  const paysOut = type === "payment" || type === "advance";
 
   useEffect(() => {
     if (suggestedAmount !== undefined) setAmount(suggestedAmount > 0 ? String(suggestedAmount) : "");
@@ -69,15 +67,6 @@ function WorkerEntryForm({
         onChange={(e) => setNote(e.target.value)}
         className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
       />
-      {paysOut && (
-        <select value={method} onChange={(e) => setMethod(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white">
-          {HASSAN_METHODS.map((m) => (
-            <option key={m.value} value={m.value}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-      )}
       <button type="submit" className={`${buttonClass} text-white rounded-lg px-3 py-1.5 text-sm font-semibold`}>
         {buttonLabel}
       </button>

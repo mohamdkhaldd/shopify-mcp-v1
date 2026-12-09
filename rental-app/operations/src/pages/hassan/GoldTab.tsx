@@ -5,22 +5,9 @@ import { GoldEntry, GoldLoan, GoldSummary, goldApi } from "../../api/client";
 import Modal from "../../components/Modal";
 import { formatEGP } from "../../utils/format";
 import { person } from "../../person";
-import { HASSAN_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
+import { paymentMethodLabel } from "../../utils/paymentMethods";
 
 // الفلوس من/لـ خزنة الشركة (من رصيد صاحب الكوميشن جواها) — أو دهب بس من غير فلوس
-function MethodSelect({ value, onChange, cashIn, allowNone }: { value: string; onChange: (v: string) => void; cashIn: boolean; allowNone?: boolean }) {
-  return (
-    <label className="grid gap-0.5 text-[11px] text-slate-400">
-      {cashIn ? "الفلوس دخلت الخزنة في" : "الفلوس طلعت من الخزنة من"}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={cls}>
-        {HASSAN_METHODS.map((m) => (
-          <option key={m.value} value={m.value}>{m.label}</option>
-        ))}
-        {allowNone && <option value="">دهب بس — مفيش فلوس</option>}
-      </select>
-    </label>
-  );
-}
 const cashNote = (r: { method?: string | null }, cashIn: boolean) =>
   r.method ? <span className="text-[11px] text-slate-400"> · {cashIn ? "دخلت" : "طلعت"} {paymentMethodLabel(r.method)}</span> : null;
 
@@ -81,7 +68,7 @@ export default function GoldTab() {
 
 function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChanged: () => void; onRepay: (l: GoldLoan) => void }) {
   const [direction, setDirection] = useState<"borrow" | "lend">("borrow");
-  const [method, setMethod] = useState("");
+  const method = "";
   const [party, setParty] = useState("");
   const [date, setDate] = useState(todayISO());
   const [grams, setGrams] = useState("");
@@ -138,7 +125,6 @@ function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChang
         </select>
         <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="سعر الجرام يومها" className={`${cls} w-32`} />
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة" className={cls} />
-        <MethodSelect value={method} onChange={setMethod} cashIn={direction === "borrow"} allowNone />
         <label className="grid gap-0.5 text-[11px] text-slate-400">
           هتسددها على كام شهر (اختياري)
           <input type="number" min="1" step="1" value={planCount} onChange={(e) => setPlanCount(e.target.value)} placeholder="زي: ٦ شهور" className={`${cls} w-28`} />
@@ -208,7 +194,7 @@ function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChang
 
 function SavingsSection({ data, onChanged }: { data: GoldSummary; onChanged: () => void }) {
   const [direction, setDirection] = useState<"buy" | "sell">("buy");
-  const [method, setMethod] = useState("hassan");
+  const method = "hassan";
   const [date, setDate] = useState(todayISO());
   const [grams, setGrams] = useState("");
   const [price, setPrice] = useState("");
@@ -246,7 +232,6 @@ function SavingsSection({ data, onChanged }: { data: GoldSummary; onChanged: () 
         </select>
         <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="سعر الجرام" className={`${cls} w-28`} />
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة" className={cls} />
-        <MethodSelect value={method} onChange={setMethod} cashIn={direction === "sell"} allowNone />
         <button type="submit" disabled={!grams || !price} className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold disabled:opacity-50">
           سجّل
         </button>
@@ -289,7 +274,7 @@ function RepayDialog({ loan, onClose, onDone }: { loan: GoldLoan; onClose: () =>
   const [grams, setGrams] = useState(String(loan.remaining));
   const [price, setPrice] = useState("");
   const [date, setDate] = useState(todayISO());
-  const [method, setMethod] = useState(loan.method ?? "");
+  const method = "hassan";
   const [err, setErr] = useState("");
   const g = Number(grams) || 0;
   const p = Number(price) || 0;
@@ -314,7 +299,6 @@ function RepayDialog({ loan, onClose, onDone }: { loan: GoldLoan; onClose: () =>
           <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="سعر الجرام النهارده" className={`${cls} w-40`} autoFocus />
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cls} />
         </div>
-        <MethodSelect value={method} onChange={setMethod} cashIn={loan.direction === "lend"} allowNone />
         {gain != null && <div className="text-base">كده <Gain v={gain} /></div>}
         {err && <div className="text-rose-600 font-semibold">{err}</div>}
         <button type="submit" disabled={!g || !p} className="bg-primary text-white rounded-lg px-4 py-2 font-bold disabled:opacity-50">
