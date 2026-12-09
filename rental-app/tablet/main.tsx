@@ -23,7 +23,7 @@ startBackend()
         import("../operations/src/brand"),
         import("../operations/src/index.css"),
       ]);
-      document.title = "MK-Tech التشغيل";
+      document.title = "MK-Tech إدارة المعدات";
       root.render(
         <React.StrictMode>
           <ThemeProvider>

@@ -344,7 +344,10 @@ function baseCommissionRows(db, month, equipmentId) {
 function _tempPartnerShares(db, equipmentId, month) {
   let tps = [];
   try {
-    tps = db.prepare("SELECT * FROM temp_partners WHERE equipment_id = ?").all(equipmentId);
+    // نسبة ثابتة / مبلغ في اليوم على معدة واحدة، أو حصص بفلوسه على كذا معدة (نسبته على كل معدة لوحدها)
+    tps = db.prepare("SELECT * FROM temp_partners WHERE equipment_id = ? AND COALESCE(mode, 'pct') <> 'stake'").all(equipmentId);
+    for (const t of db.prepare("SELECT t.*, s.pct AS stake_pct FROM temp_partner_stakes s JOIN temp_partners t ON t.id = s.temp_partner_id WHERE s.equipment_id = ?").all(equipmentId))
+      tps.push({ ...t, equipment_id: equipmentId, pct: t.stake_pct, mode: "pct" });
   } catch {
     return [];
   }

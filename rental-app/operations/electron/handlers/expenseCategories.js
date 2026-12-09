@@ -53,6 +53,8 @@ module.exports = function register(db, ipcMain, shared) {
     return db.prepare("SELECT * FROM expense_categories WHERE id = ?").get(id);
   });
   ipcMain.handle("expenseCategories:delete", (_e, { id }) => {
+    const used = db.prepare("SELECT COUNT(*) AS n FROM monthly_expenses WHERE category_id = ?").get(id).n;
+    if (used > 0) throw new Error(`النوع ده مستخدم في ${used} مصروف — غيّر نوعهم الأول وبعدين امسحه`);
     db.prepare("DELETE FROM expense_categories WHERE id = ?").run(id);
     return { ok: true };
   });

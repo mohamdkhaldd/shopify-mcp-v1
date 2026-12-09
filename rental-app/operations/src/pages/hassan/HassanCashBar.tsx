@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { hassanAccountApi } from "../../api/client";
 import { formatEGP } from "../../utils/format";
-import { person } from "../../person";
+import { hassanLabel } from "../../utils/paymentMethods";
+import { AddTreasuryButton, RenameHassanTreasury } from "../../components/TreasuryAdmin";
 
 // فوق صفحة صاحب الكوميشن: في خزنته كام، وله عند الشركة كام. بعد أي حركة
 // بيتحدّث ويتلوّن لحظة عشان تاخد بالك.
@@ -35,11 +36,12 @@ export default function HassanCashBar() {
     >
       {flash && <span className="text-xs font-bold text-emerald-700">اتسجل ✓</span>}
       <div className="text-sm text-slate-600">
-        في خزنة {person()} <b className={`text-base ${s.cash < 0 ? "text-rose-600" : "text-slate-900"}`}>{formatEGP(s.cash)}</b>
+        في {hassanLabel()} <RenameHassanTreasury /> <b className={`text-base ${s.cash < 0 ? "text-rose-600" : "text-slate-900"}`}>{formatEGP(s.cash)}</b>
       </div>
       <div className="text-sm text-slate-600">
         وله عند الشركة <b className="text-base text-primary-dark">{formatEGP(s.owed)}</b>
       </div>
+      <AddTreasuryButton className="!py-1 !px-2.5 text-xs ms-auto" />
       {s.cash < 0 && <div className="text-[11px] text-rose-600 w-full">صرف من خزنته أكتر من اللي اتحوّله — حوّله من صفحة الكوميشن.</div>}
     </div>
   );

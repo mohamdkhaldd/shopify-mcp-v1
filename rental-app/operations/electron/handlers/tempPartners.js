@@ -19,12 +19,27 @@ module.exports = function register(db, ipcMain) {
   };
   const today = () => new Date().toISOString().slice(0, 10);
 
+  const stakesOf = (tp) =>
+    db
+      .prepare("SELECT s.*, e.name AS equipment_name FROM temp_partner_stakes s JOIN equipment e ON e.id = s.equipment_id WHERE s.temp_partner_id = ? ORDER BY s.id")
+      .all(tp.id);
   function detail(tp) {
     const end = tp.returned_at || (tp.end_date && tp.end_date < today() ? tp.end_date : today());
     const payments = db.prepare("SELECT * FROM temp_partner_payments WHERE temp_partner_id = ? ORDER BY date, id").all(tp.id);
+    const stakes = tp.mode === "stake" ? stakesOf(tp) : [];
+    const eqIds = tp.mode === "stake" ? stakes.map((s) => s.equipment_id) : [tp.equipment_id];
     const rows = months(tp.start_date, end).map((m) => {
-      const x = tempPartnerShares(db, tp.equipment_id, m).find((s) => s.tp.id === tp.id) ?? { days: 0, base: 0, share: 0 };
-      return { month: m, days: x.days, base: x.base, share: x.share, paid: 0, remaining: 0 };
+      let days = 0;
+      let base = 0;
+      let share = 0;
+      for (const id of eqIds) {
+        const x = tempPartnerShares(db, id, m).find((s) => s.tp.id === tp.id);
+        if (!x) continue;
+        days = Math.max(days, x.days);
+        base += x.base;
+        share += x.share;
+      }
+      return { month: m, days, base, share, paid: 0, remaining: 0 };
     });
     // الدفعات: اللي «عن شهر» بتروح له، والباقي بيسدد الأقدم
     let free = 0;
@@ -44,7 +59,7 @@ module.exports = function register(db, ipcMain) {
     }
     const shareTotal = rows.reduce((s, r) => s + r.share, 0);
     const paidTotal = payments.reduce((s, p) => s + p.amount, 0);
-    return { ...tp, rows, payments, shareTotal, paidTotal, owed: Math.max(0, shareTotal - paidTotal), principalOwed: tp.returned_at ? 0 : tp.principal };
+    return { ...tp, stakes, equipment_name: tp.mode === "stake" ? stakes.map((s) => s.equipment_name).join(" + ") : tp.equipment_name, rows, payments, shareTotal, paidTotal, owed: Math.max(0, shareTotal - paidTotal), principalOwed: tp.returned_at ? 0 : tp.principal };
   }
 
   ipcMain.handle("tempPartners:list", () =>
@@ -55,6 +70,7 @@ module.exports = function register(db, ipcMain) {
   );
   ipcMain.handle("tempPartners:save", (_e, t) => {
     if (!(t.name ?? "").trim()) throw new Error("اكتب الاسم");
+    if (t.mode === "stake") return saveStakes(t);
     if (!t.equipment_id) throw new Error("اختار المعدة");
     if (!t.start_date) throw new Error("اكتب تاريخ البداية");
     const mode = t.mode === "fixed" ? "fixed" : "pct";
@@ -76,6 +92,39 @@ module.exports = function register(db, ipcMain) {
     else return { id: Number(db.prepare("INSERT INTO temp_partners (name, equipment_id, principal, pct, mode, day_amount, start_date, end_date, method_in, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals).lastInsertRowid) };
     return { id: t.id };
   });
+  // فلوسه على كذا معدة: لكل معدة (كام دخل فيها، سعر شرائها، سعرها في السوق) ونسبته = فلوسه ÷ سعر السوق
+  function saveStakes(t) {
+    if (!t.start_date) throw new Error("اكتب تاريخ البداية");
+    const stakes = (t.stakes ?? []).filter((s) => s.equipment_id || Number(s.amount) || Number(s.market_price));
+    if (!stakes.length) throw new Error("ضيف معدة واحدة على الأقل");
+    const seen = new Set();
+    const clean = stakes.map((s) => {
+      if (!s.equipment_id) throw new Error("اختار المعدة في كل سطر");
+      if (seen.has(Number(s.equipment_id))) throw new Error("المعدة اتكررت");
+      seen.add(Number(s.equipment_id));
+      const amount = Number(s.amount);
+      const market = Number(s.market_price);
+      if (!(amount > 0)) throw new Error("اكتب الفلوس اللي دخلها على كل معدة");
+      if (!(market > 0)) throw new Error("اكتب سعر المعدة في السوق");
+      const pct = Math.round((amount / market) * 100 * 100) / 100;
+      if (pct > 100) throw new Error("فلوسه أكبر من سعر المعدة في السوق");
+      return { equipment_id: Number(s.equipment_id), amount, purchase_price: Number(s.purchase_price) > 0 ? Number(s.purchase_price) : null, market_price: market, pct };
+    });
+    const principal = clean.reduce((a, s) => a + s.amount, 0);
+    const vals = [t.name.trim(), clean[0].equipment_id, principal, 0, "stake", 0, t.start_date, t.end_date || null, t.method_in || null, t.note?.trim() || null];
+    const tx = db.transaction(() => {
+      let id = t.id;
+      if (id) {
+        db.prepare("UPDATE temp_partners SET name = ?, equipment_id = ?, principal = ?, pct = ?, mode = ?, day_amount = ?, start_date = ?, end_date = ?, method_in = ?, note = ? WHERE id = ?").run(...vals, id);
+        db.prepare("DELETE FROM temp_partner_stakes WHERE temp_partner_id = ?").run(id);
+      } else {
+        id = Number(db.prepare("INSERT INTO temp_partners (name, equipment_id, principal, pct, mode, day_amount, start_date, end_date, method_in, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(...vals).lastInsertRowid);
+      }
+      for (const s of clean) db.prepare("INSERT INTO temp_partner_stakes (temp_partner_id, equipment_id, amount, purchase_price, market_price, pct) VALUES (?, ?, ?, ?, ?, ?)").run(id, s.equipment_id, s.amount, s.purchase_price, s.market_price, s.pct);
+      return id;
+    });
+    return { id: tx() };
+  }
   ipcMain.handle("tempPartners:delete", (_e, { id }) => {
     db.prepare("DELETE FROM temp_partners WHERE id = ?").run(id);
     return { ok: true };

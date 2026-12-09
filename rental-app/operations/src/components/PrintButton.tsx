@@ -15,7 +15,7 @@ export default function PrintButton({ pdfName }: { pdfName?: string } = {}) {
 
   async function handlePdf() {
     const head = document.querySelector<HTMLElement>("[data-pdf-title]");
-    const title = (pdfName ?? head?.dataset.pdfTitle ?? document.querySelector("main h1")?.textContent ?? "التشغيل").trim();
+    const title = (pdfName ?? head?.dataset.pdfTitle ?? document.querySelector("main h1")?.textContent ?? "إدارة المعدات").trim();
     const sub = head?.dataset.pdfSub?.trim();
     const name = `${title}${sub && !title.includes(sub) ? ` - ${sub}` : ""}`.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
     if (window.api) {

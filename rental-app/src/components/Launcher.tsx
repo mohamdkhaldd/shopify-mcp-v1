@@ -5,7 +5,7 @@ import { signOutOfDevice } from "./signOut";
 
 const PROGRAMS: Record<Product, { title: string; line: string }> = {
   rental: { title: "التأجير", line: "السركي، أصحاب المعدات، الشركات، المستثمرين والأرباح" },
-  operations: { title: "التشغيل", line: "المعدات، الشغل اليومي، الشركاء، المرتبات، الخزنة والمصاريف" },
+  operations: { title: "إدارة المعدات", line: "المعدات، الشغل اليومي، الشركاء، المرتبات، الخزنة والمصاريف" },
 };
 
 // MK-Tech's own colors (navy #0F172A / blue #0B5FFF), like the activation screen

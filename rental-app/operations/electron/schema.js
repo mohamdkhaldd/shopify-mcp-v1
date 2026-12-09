@@ -568,6 +568,26 @@ function setupDatabase(db, { seed = true } = {}) {
   )`);
   // الدهب بيدخل/يطلع من خزنة الشركة (من رصيد صاحب الكوميشن) لو اتكتب الحساب
   if (!db.prepare("PRAGMA table_info(hassan_gold)").all().some((c) => c.name === "method")) db.exec("ALTER TABLE hassan_gold ADD COLUMN method TEXT");
+  // فهارس للجداول الكبيرة: مسح نوع مصروف أو فتح شهر كان بيعدّي على الجدول كله
+  for (const [name, on] of [
+    ["idx_daily_logs_eq_date", "daily_logs(equipment_id, date)"],
+    ["idx_monthly_expenses_eq_month", "monthly_expenses(equipment_id, month)"],
+    ["idx_monthly_expenses_category", "monthly_expenses(category_id)"],
+    ["idx_fund_expenses_category", "fund_expenses(category_id)"],
+    ["idx_hassan_treasury_date", "hassan_treasury_expenses(date)"],
+    ["idx_hassan_inst_pay", "hassan_installment_payments(installment_id)"],
+  ]) {
+    try {
+      db.exec(`CREATE INDEX IF NOT EXISTS ${name} ON ${on}`);
+    } catch {
+      /* الجدول أو العمود مش موجود في النسخة دي */
+    }
+  }
+  // خطة سداد سلفة الدهب على شهور: عدد الشهور وأولها، وكل رد بيتسجل «عن شهر كذا»
+  const goldCols = db.prepare("PRAGMA table_info(hassan_gold)").all().map((c) => c.name);
+  if (!goldCols.includes("plan_count")) db.exec("ALTER TABLE hassan_gold ADD COLUMN plan_count INTEGER");
+  if (!goldCols.includes("plan_start")) db.exec("ALTER TABLE hassan_gold ADD COLUMN plan_start TEXT");
+  if (!goldCols.includes("plan_month")) db.exec("ALTER TABLE hassan_gold ADD COLUMN plan_month TEXT");
   // الالتزامات والمستحقات: التزام ممكن يبقى "ندفع" أو "نستلم"، ويتدفع على دفعات
   const oblCols = db.prepare("PRAGMA table_info(obligations)").all().map((c) => c.name);
   if (!oblCols.includes("direction")) db.exec("ALTER TABLE obligations ADD COLUMN direction TEXT NOT NULL DEFAULT 'pay'");
@@ -631,6 +651,17 @@ function setupDatabase(db, { seed = true } = {}) {
     method TEXT,
     for_month TEXT,
     note TEXT
+  )`);
+  // الشريك المؤقت بفلوسه على كذا معدة: لكل معدة كام دخل فيها وسعر شرائها وسعرها في السوق،
+  // ونسبته = فلوسه ÷ سعر السوق (بتتخصم من كوميشن حسن زي أي نسبة)
+  db.exec(`CREATE TABLE IF NOT EXISTS temp_partner_stakes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    temp_partner_id INTEGER NOT NULL REFERENCES temp_partners(id) ON DELETE CASCADE,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    amount REAL NOT NULL,
+    purchase_price REAL,
+    market_price REAL NOT NULL,
+    pct REAL NOT NULL
   )`);
   // نوع نصيب الشريك المؤقت: pct = نسبة من كوميشن حسن على المعدة، fixed = مبلغ في كل يوم شغل
   if (!db.prepare("PRAGMA table_info(temp_partners)").all().some((c) => c.name === "mode")) {

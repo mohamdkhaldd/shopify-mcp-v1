@@ -13,7 +13,7 @@ export interface Brand {
   products: string[];
 }
 
-const fallback: Brand = { name: "التشغيل", customer: "", logo: null, products: ["operations"] };
+const fallback: Brand = { name: "إدارة المعدات", customer: "", logo: null, products: ["operations"] };
 const BrandContext = createContext<Brand>(fallback);
 
 type Status = { state: string; name?: string; customer?: string; logo?: string | null; products?: string[] };
@@ -31,7 +31,7 @@ export function BrandProvider({ children }: { children: ReactNode }) {
     return api.on("license:changed", (s) => setBrand(toBrand(s as Status)));
   }, []);
   useEffect(() => {
-    document.title = brand.name && brand !== fallback ? `${brand.name} - التشغيل` : "MK-Tech التشغيل";
+    document.title = brand.name && brand !== fallback ? `${brand.name} - إدارة المعدات` : "MK-Tech إدارة المعدات";
   }, [brand]);
   return <BrandContext.Provider value={brand}>{children}</BrandContext.Provider>;
 }

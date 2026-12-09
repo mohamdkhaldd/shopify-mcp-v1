@@ -5,7 +5,7 @@ import { ask } from "../../components/Dialogs";
 import Icon from "../../components/Icon";
 import { formatEGP } from "../../utils/format";
 import { monthLabel } from "../../utils/months";
-import { PAYMENT_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
+import { PAYMENT_METHODS, hassanLabel, paymentMethodLabel } from "../../utils/paymentMethods";
 import { person } from "../../person";
 
 const mName = (m: string) => `${monthLabel(m)} ${m.slice(0, 4)}`;
@@ -33,7 +33,7 @@ export default function AccountTab({ month }: { month: string }) {
         <Stat label={`كوميشن ${monthLabel(month)}`} v={m.commission} />
         <Stat label={`خد من الشركة في ${monthLabel(month)}`} v={m.taken} />
         <Stat label={`له عند الشركة (لحد آخر ${monthLabel(month)})`} v={a.owed} hero />
-        <Stat label={`في خزنة ${person()} دلوقتي`} v={a.cash} />
+        <Stat label={`في ${hassanLabel()} دلوقتي`} v={a.cash} />
       </div>
 
       <div className="no-print flex flex-wrap gap-2">

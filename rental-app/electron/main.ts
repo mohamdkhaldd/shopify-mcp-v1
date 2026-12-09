@@ -43,7 +43,7 @@ if (process.env.RENTAL_TODAY) (globalThis as { __RENTAL_TODAY__?: string }).__RE
 if (process.env.RENTAL_USER_DATA) app.setPath("userData", process.env.RENTAL_USER_DATA);
 
 type Page = Product | "launcher";
-const TITLES: Record<Page, string> = { rental: "MK-Tech التأجير", operations: "MK-Tech التشغيل", launcher: "MK-Tech" };
+const TITLES: Record<Page, string> = { rental: "MK-Tech التأجير", operations: "MK-Tech إدارة المعدات", launcher: "MK-Tech" };
 const arg = (name: string) => process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const productArg = arg("product") as Product | undefined;
 /** without --product / --pass: the start page (the lock screen, if the company has a password) */

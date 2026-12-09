@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { GoldSummary, HassanRental, goldApi, hassanAccountApi } from "../../api/client";
+import { GoldSummary, HassanRental, GoldLoan, InstallmentCell, InstallmentsTableData, goldApi, hassanAccountApi, installmentsApi } from "../../api/client";
 import Modal from "../../components/Modal";
 import { ask } from "../../components/Dialogs";
 import Icon from "../../components/Icon";
@@ -169,15 +169,27 @@ function RentalDialog({ r, units, onClose, onDone }: { r: Partial<HassanRental>;
   );
 }
 
-// الأقساط: الشهور تحت بعض، وكل قسط عمود (اللي اتدفع عن الشهر ده)، والإجمالي
+// الأقساط: الشهور تحت بعض، وكل قسط عمود. تحت قسط كل شهر زرار «ادفع»؛ أول ما
+// تدفع الخانة تبقى خضرا، ولما كل أقساط الشهر تتدفع إجمالي الشهر يبقى أخضر.
 export function InstallmentsTable({ month }: { month: string }) {
-  const [d, setD] = useState<Awaited<ReturnType<typeof hassanAccountApi.installmentsTable>> | null>(null);
+  const [d, setD] = useState<InstallmentsTableData | null>(null);
+  const [paying, setPaying] = useState<{ inst: { id: number; title: string; amount: number }; cell: InstallmentCell; month: string } | null>(null);
   const months = useMemo(() => yearMonths(month), [month]);
+  const refresh = () => hassanAccountApi.installmentsTable(months[0], months[months.length - 1]).then(setD);
   useEffect(() => {
-    hassanAccountApi.installmentsTable(months[0], months[months.length - 1]).then(setD);
+    refresh();
+    window.addEventListener("hassan-money-changed", refresh);
+    return () => window.removeEventListener("hassan-money-changed", refresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [months]);
   if (!d) return null;
   if (!d.installments.length) return null;
+  async function undo(id: number) {
+    if (!(await ask("ترجّع الدفعة دي؟ الفلوس هترجع الخزنة والقسط يرجع مستني."))) return;
+    await installmentsApi.removePayment(id);
+    refresh();
+  }
+  const green = "bg-emerald-100 text-emerald-800";
   return (
     <div className="bg-white rounded-card shadow-card p-4 space-y-2">
       <h3 className="font-bold text-slate-800">جدول الأقساط — {month.slice(0, 4)}</h3>
@@ -188,7 +200,7 @@ export function InstallmentsTable({ month }: { month: string }) {
               <th rowSpan={2} className={th}>م</th>
               <th rowSpan={2} className={th}>الشهر</th>
               <th colSpan={d.installments.length} className={th}>الأقساط</th>
-              <th rowSpan={2} className={`${th} bg-slate-100`}>الإجمالي</th>
+              <th rowSpan={2} className={`${th} bg-slate-100`}>إجمالي الشهر</th>
             </tr>
             <tr>
               {d.installments.map((i) => (
@@ -204,10 +216,37 @@ export function InstallmentsTable({ month }: { month: string }) {
               <tr key={r.month}>
                 <td className={td}>{idx + 1}</td>
                 <td className={`${td} font-semibold whitespace-nowrap`}>{mName(r.month)}</td>
-                {d.installments.map((i) => (
-                  <td key={i.id} className={td}>{n(r.by[i.id] ?? 0)}</td>
-                ))}
-                <td className={`${td} font-extrabold bg-slate-50`}>{n(r.total)}</td>
+                {d.installments.map((i) => {
+                  const c = r.cells[i.id];
+                  if (!c) return <td key={i.id} className={`${td} text-slate-300`}>—</td>;
+                  return (
+                    <td key={i.id} className={`${td} ${c.paid ? green : ""}`}>
+                      <div className="font-bold">{n(c.due)}</div>
+                      {c.paid ? (
+                        <div className="text-[11px] font-bold">
+                          اتدفع ✓
+                          {c.paymentId && (
+                            <button onClick={() => undo(c.paymentId!)} className="no-print ms-1 font-normal underline text-emerald-700">
+                              تراجع
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <button onClick={() => setPaying({ inst: i, cell: c, month: r.month })} className="no-print mt-1 rounded-md bg-primary text-white px-2.5 py-0.5 text-[11px] font-bold">
+                          ادفع
+                        </button>
+                      )}
+                    </td>
+                  );
+                })}
+                <td className={`${td} font-extrabold ${r.allPaid ? green : "bg-slate-50"}`}>
+                  <div>{n(r.due)}</div>
+                  {r.allPaid ? (
+                    <div className="text-[11px]">اتدفع كله ✓</div>
+                  ) : r.paidAmount > 0 ? (
+                    <div className="text-[11px] font-semibold text-amber-700">اتدفع {n(r.paidAmount)}</div>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -215,28 +254,261 @@ export function InstallmentsTable({ month }: { month: string }) {
             <tr className="font-extrabold">
               <td colSpan={2} className={`${td} bg-slate-100`}>الإجمالي</td>
               {d.installments.map((i) => (
-                <td key={i.id} className={`${td} bg-slate-100`}>{n(d.rows.reduce((t, r) => t + (r.by[i.id] ?? 0), 0))}</td>
+                <td key={i.id} className={`${td} bg-slate-100`}>{n(d.rows.reduce((t, r) => t + (r.cells[i.id]?.paid ? r.cells[i.id].paidAmount : 0), 0))}</td>
               ))}
-              <td className={`${td} bg-slate-200`}>{n(d.rows.reduce((t, r) => t + r.total, 0))}</td>
+              <td className={`${td} bg-slate-200`}>{n(d.rows.reduce((t, r) => t + r.paidAmount, 0))}</td>
             </tr>
           </tfoot>
         </table>
       </div>
+      {paying && (
+        <PayInstallmentDialog
+          title={`${paying.inst.title} — ${mName(paying.month)}`}
+          amount={paying.cell.due}
+          onClose={() => setPaying(null)}
+          onPay={async (date, method) => {
+            await installmentsApi.pay(paying.inst.id, date, method, undefined, paying.cell.number);
+            setPaying(null);
+            refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
 
-// جدول الديون (الدهب): كل سلفة وردّها — الوزن، سعر الشرا، سعر البيع، والفرق
+function PayInstallmentDialog({ title, amount, onClose, onPay }: { title: string; amount: number; onClose: () => void; onPay: (date: string, method: string) => Promise<void> }) {
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [method, setMethod] = useState("hassan");
+  const [error, setError] = useState("");
+  const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-full";
+  return (
+    <Modal title={`دفع قسط — ${title}`} onClose={onClose}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          try {
+            await onPay(date, method);
+          } catch (x) {
+            setError((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+          }
+        }}
+        className="grid gap-3 text-sm"
+      >
+        <div className="font-bold text-slate-800">القيمة: {formatEGP(amount)}</div>
+        <label className="grid gap-1 font-semibold text-slate-600">
+          تاريخ الدفع
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cls} />
+        </label>
+        <label className="grid gap-1 font-semibold text-slate-600">
+          اتدفع من
+          <select value={method} onChange={(e) => setMethod(e.target.value)} className={cls}>
+            {HASSAN_METHODS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {error && <div className="text-rose-600 font-semibold">{error}</div>}
+        <button type="submit" className="bg-primary text-white rounded-lg py-2.5 font-bold">
+          ادفع
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+// جدول الديون (الدهب): كل سلفة ليها خطة شهور، وكل شهر جرامات تتسدد. تحت كل شهر
+// زرار «ادفع» تكتب فيه سعر الجرام اللي اشتريت بيه، والخانة تبقى خضرا ويطلعلك
+// كسبت ولا خسرت في الشهر ده. وفي الآخر: أخدت الدهب بكام ورديته بكام.
 export function DebtsTable() {
   const [g, setG] = useState<GoldSummary | null>(null);
+  const [paying, setPaying] = useState<{ loan: GoldLoan; month: string; grams: number } | null>(null);
+  const refresh = () => goldApi.summary().then(setG);
   useEffect(() => {
-    goldApi.summary().then(setG);
-    const on = () => goldApi.summary().then(setG);
-    window.addEventListener("hassan-money-changed", on);
-    return () => window.removeEventListener("hassan-money-changed", on);
+    refresh();
+    window.addEventListener("hassan-money-changed", refresh);
+    return () => window.removeEventListener("hassan-money-changed", refresh);
   }, []);
-  if (!g || !g.loans.length) return null;
-  const rows = g.loans.flatMap((l) =>
+  if (!g) return null;
+  const planned = g.loans.filter((l) => l.plan);
+  const green = "bg-emerald-100 text-emerald-800";
+  const Result = ({ v }: { v: number }) => (
+    <span className={`font-extrabold ${v > 0.5 ? "text-emerald-700" : v < -0.5 ? "text-rose-600" : "text-slate-500"}`}>
+      {v > 0.5 ? "كسبت " : v < -0.5 ? "خسرت " : ""}
+      {formatEGP(Math.abs(v))}
+    </span>
+  );
+  return (
+    <>
+      {planned.map((l) => {
+        const borrow = l.direction === "borrow";
+        const plan = l.plan!;
+        const doneAll = plan.months.every((m) => m.repay);
+        const repaidGrams = plan.months.reduce((t, m) => t + (m.repay?.grams ?? 0), 0);
+        return (
+          <div key={l.id} className="bg-white rounded-card shadow-card p-4 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold text-slate-800">
+                ديون الدهب — {borrow ? "من" : "لـ"} {l.party} · {Number(l.grams.toFixed(3))} جرام عيار {l.karat ?? "21"}
+              </h3>
+              <span className="text-xs text-slate-500">
+                {borrow ? "أخدتها" : "سلّفتها"} يوم {l.date} والجرام بـ {formatEGP(l.price)} (قيمتها {formatEGP(l.value)})
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr>
+                    <th className={th}>م</th>
+                    <th className={th}>الشهر</th>
+                    <th className={th}>الجرامات</th>
+                    <th className={th}>سعر الجرام اللي اشتريت بيه</th>
+                    <th className={th}>قيمة السداد</th>
+                    <th className={th}>كسبت ولا خسرت</th>
+                    <th className={th}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {plan.months.map((m, i) => {
+                    const r = m.repay;
+                    return (
+                      <tr key={m.month} className={r ? green : ""}>
+                        <td className={td}>{i + 1}</td>
+                        <td className={`${td} font-semibold whitespace-nowrap`}>{mName(m.month)}</td>
+                        <td className={td}>{Number((r?.grams ?? m.grams).toFixed(3))} جرام</td>
+                        <td className={td}>{r ? formatEGP(r.price) : "—"}</td>
+                        <td className={td}>{r ? formatEGP(r.grams * r.price) : "—"}</td>
+                        <td className={td}>{r ? <Result v={r.gain} /> : "—"}</td>
+                        <td className={td}>
+                          {r ? (
+                            <span className="text-[11px] font-bold">
+                              {borrow ? "اتدفع" : "اتستلم"} ✓
+                              <button
+                                onClick={async () => {
+                                  if (!(await ask("تمسح السداد ده؟ الفلوس هترجع الخزنة."))) return;
+                                  await goldApi.remove(r.id);
+                                  refresh();
+                                }}
+                                className="no-print ms-1 font-normal underline text-emerald-700"
+                              >
+                                تراجع
+                              </button>
+                            </span>
+                          ) : (
+                            <button onClick={() => setPaying({ loan: l, month: m.month, grams: m.grams })} className="no-print rounded-md bg-primary text-white px-2.5 py-0.5 text-[11px] font-bold">
+                              {borrow ? "ادفع" : "استلمت"}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr className="font-extrabold">
+                    <td colSpan={2} className={`${td} bg-slate-100`}>الإجمالي</td>
+                    <td className={`${td} bg-slate-100`}>{Number(repaidGrams.toFixed(3))} / {Number(l.grams.toFixed(3))} جرام</td>
+                    <td className={`${td} bg-slate-100`}></td>
+                    <td className={`${td} bg-slate-100`}>{formatEGP(l.paidValue)}</td>
+                    <td className={`${td} bg-slate-200`}>{l.repays.length ? <Result v={l.gain} /> : "—"}</td>
+                    <td className={`${td} bg-slate-200`}>{doneAll ? "اترد كله ✓" : `باقي ${Number(l.remaining.toFixed(3))} جم`}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            {doneAll && (
+              <div className={`rounded-xl px-3 py-2 text-sm font-semibold ${green}`}>
+                الحصيلة النهائية: {borrow ? "أخدت" : "سلّفت"} {Number(l.grams.toFixed(3))} جرام بـ {formatEGP(l.value)}، و{borrow ? "رديتها" : "استلمتها"} كلها بـ {formatEGP(l.paidValue)} — <Result v={l.gain} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <LegacyDebtsTable g={g} />
+      {paying && (
+        <RepayMonthDialog
+          loan={paying.loan}
+          month={paying.month}
+          grams={paying.grams}
+          onClose={() => setPaying(null)}
+          onDone={() => {
+            setPaying(null);
+            refresh();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function RepayMonthDialog({ loan, month, grams: g0, onClose, onDone }: { loan: GoldLoan; month: string; grams: number; onClose: () => void; onDone: () => void }) {
+  const borrow = loan.direction === "borrow";
+  const [grams, setGrams] = useState(String(g0));
+  const [price, setPrice] = useState("");
+  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [method, setMethod] = useState("hassan");
+  const [error, setError] = useState("");
+  const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-full";
+  const gain = Number(grams) > 0 && Number(price) > 0 ? (borrow ? 1 : -1) * Number(grams) * (loan.price - Number(price)) : null;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await goldApi.add({ kind: "loan", direction: "repay", ref_id: loan.id, party: loan.party ?? undefined, date, grams: Number(grams), price: Number(price), karat: loan.karat ?? undefined, method: method || null, plan_month: month });
+      onDone();
+    } catch (x) {
+      setError((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
+    }
+  }
+  return (
+    <Modal title={`${borrow ? "سداد" : "استلام"} دهب — ${mName(month)}`} onClose={onClose}>
+      <form onSubmit={submit} className="grid gap-3 text-sm">
+        <div className="bg-slate-50 rounded-xl p-3">
+          {borrow ? "أخدت" : "سلّفت"} الدهب بسعر {formatEGP(loan.price)} للجرام. اكتب الجرامات وسعر الجرام اللي {borrow ? "اشتريت" : "استلمت"} بيه النهارده.
+        </div>
+        <label className="grid gap-1 font-semibold text-slate-600">
+          الجرامات
+          <input type="number" min="0" step="any" value={grams} onChange={(e) => setGrams(e.target.value)} className={cls} />
+        </label>
+        <label className="grid gap-1 font-semibold text-slate-600">
+          سعر الجرام اللي {borrow ? "اشتريت" : "استلمت"} بيه
+          <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className={cls} autoFocus />
+        </label>
+        <label className="grid gap-1 font-semibold text-slate-600">
+          التاريخ
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cls} />
+        </label>
+        <label className="grid gap-1 font-semibold text-slate-600">
+          {borrow ? "الفلوس طلعت من" : "الفلوس دخلت في"}
+          <select value={method} onChange={(e) => setMethod(e.target.value)} className={cls}>
+            {HASSAN_METHODS.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+            <option value="">دهب بس — مفيش فلوس</option>
+          </select>
+        </label>
+        {gain != null && (
+          <div className="text-base font-bold">
+            كده <span className={gain >= 0 ? "text-emerald-700" : "text-rose-600"}>{gain >= 0 ? "كسبت" : "خسرت"} {formatEGP(Math.abs(gain))}</span>
+          </div>
+        )}
+        {error && <div className="text-rose-600 font-semibold">{error}</div>}
+        <button type="submit" disabled={!Number(grams) || !Number(price)} className="bg-primary text-white rounded-lg py-2.5 font-bold disabled:opacity-50">
+          سجّل
+        </button>
+      </form>
+    </Modal>
+  );
+}
+
+// جدول الديون (الدهب): كل سلفة وردّها — الوزن، سعر الشرا، سعر البيع، والفرق
+function LegacyDebtsTable({ g }: { g: GoldSummary }) {
+  const loans = g.loans.filter((l) => !l.plan);
+  if (!loans.length) return null;
+  const rows = loans.flatMap((l) =>
     l.repays.length
       ? l.repays.map((r) => ({ key: `${l.id}-${r.id}`, month: r.date.slice(0, 7), who: `${l.direction === "borrow" ? "من" : "لـ"} ${l.party ?? ""}`, grams: r.grams, buy: l.price, sell: r.price, diff: r.gain }))
       : [{ key: `${l.id}`, month: l.date.slice(0, 7), who: `${l.direction === "borrow" ? "من" : "لـ"} ${l.party ?? ""}`, grams: l.remaining, buy: l.price, sell: null as number | null, diff: null as number | null }],
@@ -273,7 +545,7 @@ export function DebtsTable() {
           <tfoot>
             <tr className="font-extrabold">
               <td colSpan={6} className={`${td} bg-slate-100`}>المكسب / الخسارة</td>
-              <td className={`${td} bg-slate-200 ${g.loanGain >= 0 ? "text-emerald-700" : "text-rose-600"}`}>{formatEGP(g.loanGain)}</td>
+              <td className={`${td} bg-slate-200 ${loans.reduce((t, l) => t + l.gain, 0) >= 0 ? "text-emerald-700" : "text-rose-600"}`}>{formatEGP(loans.reduce((t, l) => t + l.gain, 0))}</td>
             </tr>
           </tfoot>
         </table>

@@ -740,8 +740,18 @@ export interface GoldEntry {
   method?: string | null;
   gain?: number | null;
   avg?: number | null;
+  plan_count?: number | null;
+  plan_start?: string | null;
+  plan_month?: string | null;
+}
+export interface GoldPlan {
+  count: number;
+  start: string;
+  months: { month: string; grams: number; repay: (GoldEntry & { gain: number }) | null }[];
 }
 export interface GoldLoan extends GoldEntry {
+  plan: GoldPlan | null;
+  paidValue: number;
   repays: (GoldEntry & { gain: number })[];
   returned: number;
   remaining: number;
@@ -810,7 +820,24 @@ export async function loadAccountLabels() {
     /* البرنامج القديم */
   }
 }
-export const treasuryRenameApi = { rename: (id: number, label: string) => invoke("treasury:rename", { id, label }) };
+export const treasuryRenameApi = {
+  rename: (id: number, label: string) => invoke("treasury:rename", { id, label }),
+  renameHassan: (label: string) => invoke("treasury:renameHassan", { label }),
+  create: (label: string): Promise<{ id: number; name: string }> => invoke("treasury:create", { label }),
+};
+
+export interface InstallmentCell {
+  number: number;
+  due: number;
+  paid: boolean;
+  paidAmount: number;
+  paymentId?: number;
+  paidDate?: string;
+}
+export interface InstallmentsTableData {
+  installments: { id: number; title: string; amount: number; count: number | null }[];
+  rows: { month: string; cells: Record<number, InstallmentCell>; due: number; paidAmount: number; allPaid: boolean }[];
+}
 
 export interface TempPartner {
   id: number;
@@ -819,8 +846,9 @@ export interface TempPartner {
   equipment_name: string;
   principal: number;
   pct: number;
-  mode: "pct" | "fixed";
+  mode: "pct" | "fixed" | "stake";
   day_amount: number;
+  stakes?: { equipment_id: number; equipment_name?: string; amount: number; purchase_price: number | null; market_price: number; pct: number }[];
   start_date: string;
   end_date: string | null;
   method_in: string | null;
@@ -868,8 +896,7 @@ export const hassanAccountApi = {
   rentals: (from?: string, to?: string): Promise<HassanRental[]> => invoke("hassanRentals:list", { from, to }),
   saveRental: (r: HassanRental) => invoke("hassanRentals:save", r),
   deleteRental: (id: number) => invoke("hassanRentals:delete", { id }),
-  installmentsTable: (from: string, to: string): Promise<{ installments: { id: number; title: string; amount: number }[]; rows: { month: string; by: Record<number, number>; total: number }[] }> =>
-    invoke("hassanInstallments:table", { from, to }),
+  installmentsTable: (from: string, to: string): Promise<InstallmentsTableData> => invoke("hassanInstallments:table", { from, to }),
 };
 
 export const orderApi = {
@@ -878,7 +905,7 @@ export const orderApi = {
 
 export const goldApi = {
   summary: (): Promise<GoldSummary> => invoke("gold:summary"),
-  add: (g: { kind: "loan" | "save"; direction: string; ref_id?: number; party?: string; date: string; grams: number; price: number; karat?: string; note?: string; method?: string | null }) => invoke("gold:add", g),
+  add: (g: { kind: "loan" | "save"; direction: string; ref_id?: number; party?: string; date: string; grams: number; price: number; karat?: string; note?: string; method?: string | null; plan_count?: number; plan_start?: string; plan_month?: string }) => invoke("gold:add", g),
   remove: (id: number) => invoke("gold:delete", { id }),
 };
 
@@ -989,6 +1016,6 @@ export const installmentsApi = {
   update: (i: { id: number; title: string; amount: number; count: number | null; start_date: string; note: string | null }) =>
     invoke("installments:update", i),
   remove: (id: number, withPayments: boolean) => invoke("installments:delete", { id, withPayments }),
-  pay: (id: number, date: string, method: string, amount?: number) => invoke("installments:pay", { id, date, method, amount }),
+  pay: (id: number, date: string, method: string, amount?: number, number?: number) => invoke("installments:pay", { id, date, method, amount, number }),
   removePayment: (id: number) => invoke("installmentPayments:delete", { id }),
 };

@@ -8,6 +8,8 @@ import { person } from "../person";
 import { TreasuryExtras, TreasuryStatement, TreasurySummaryRow } from "../api/types";
 import { currentMonthKey, monthLabel } from "../utils/months";
 import { formatEGP } from "../utils/format";
+import OpeningCapital from "../components/OpeningCapital";
+import { AddTreasuryButton } from "../components/TreasuryAdmin";
 import { PAYMENT_METHODS, paymentMethodLabel } from "../utils/paymentMethods";
 
 function todayISO(): string {
@@ -290,6 +292,7 @@ export default function Treasury() {
   const [openingAccount, setOpeningAccount] = useState<TreasurySummaryRow | null>(null);
   const [showTransfer, setShowTransfer] = useState(false);
   const [showIncome, setShowIncome] = useState(false);
+  const [showYear, setShowYear] = useState(false);
   const [movements, setMovements] = useState<"in" | "out" | null>(null);
 
   // الكوميشن اللي لسه لصاحب الكوميشن عند الشركة (ما اتحولش لخزنته).
@@ -345,6 +348,10 @@ export default function Treasury() {
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setShowTransfer(true)} className="rounded-xl px-3 py-2 text-sm font-semibold bg-white shadow-card text-slate-600 hover:text-primary-dark">
             ⇄ تحويل بين حسابات
+          </button>
+          <AddTreasuryButton />
+          <button onClick={() => setShowYear(true)} className="rounded-xl px-3 py-2 text-sm font-semibold bg-white shadow-card text-slate-600 hover:text-primary-dark">
+            رأس مال السنة الجديدة
           </button>
           <button onClick={() => setShowIncome(true)} className="rounded-xl px-3 py-2 text-sm font-semibold bg-white shadow-card text-slate-600 hover:text-primary-dark">
             + إيراد آخر
@@ -536,6 +543,16 @@ export default function Treasury() {
           onClose={() => setShowTransfer(false)}
           onDone={() => {
             setShowTransfer(false);
+            refresh();
+          }}
+        />
+      )}
+      {showYear && (
+        <OpeningCapital
+          rows={rows}
+          onClose={() => setShowYear(false)}
+          onDone={() => {
+            setShowYear(false);
             refresh();
           }}
         />

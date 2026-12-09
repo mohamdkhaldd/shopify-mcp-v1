@@ -26,7 +26,25 @@ function register(db, ipcMain) {
           .filter((r) => r.ref_id === l.id)
           .map((r) => ({ ...r, gain: round(sign * r.grams * (l.price - r.price)) }));
         const returned = repays.reduce((s, r) => s + r.grams, 0);
+        // خطة السداد: كل شهر جرامات (الأخير بياخد الباقي)، واتسدد ولا لسه
+        let plan = null;
+        if (l.plan_count > 0 && l.plan_start) {
+          const each = Math.floor((l.grams / l.plan_count) * 1000) / 1000;
+          let [y, m] = l.plan_start.split("-").map(Number);
+          const months = [];
+          for (let k = 1; k <= l.plan_count; k++) {
+            const month = `${y}-${String(m).padStart(2, "0")}`;
+            months.push({ month, grams: k === l.plan_count ? round(l.grams - each * (l.plan_count - 1)) : each, repay: repays.find((r) => r.plan_month === month) ?? null });
+            if (++m > 12) {
+              m = 1;
+              y++;
+            }
+          }
+          plan = { count: l.plan_count, start: l.plan_start, months };
+        }
         return {
+          plan,
+          paidValue: round(repays.reduce((s, r) => s + r.grams * r.price, 0)),
           ...l,
           repays,
           returned: round(returned),
@@ -90,14 +108,29 @@ function register(db, ipcMain) {
       const loan = summary().loans.find((l) => l.id === g.ref_id);
       if (!loan) throw new Error("السلفة مش موجودة");
       if (grams > loan.remaining + 0.0001) throw new Error(`الباقي ${loan.remaining} جرام بس`);
+      if (g.plan_month && loan.repays.some((r) => r.plan_month === g.plan_month)) throw new Error("الشهر ده اتسدد قبل كده");
     }
     if (g.direction === "sell") {
       const h = summary().holdings.find((x) => x.karat === (g.karat || "21"));
       if (!h || grams > h.grams + 0.0001) throw new Error(`عندك ${h ? h.grams : 0} جرام بس من عيار ${g.karat || "21"}`);
     }
     const info = db
-      .prepare("INSERT INTO hassan_gold (kind, direction, ref_id, party, date, grams, price, karat, note, method) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(kind, g.direction, g.direction === "repay" ? g.ref_id : null, g.party?.trim() || null, g.date, grams, price, g.karat || null, g.note?.trim() || null, g.method || null);
+      .prepare("INSERT INTO hassan_gold (kind, direction, ref_id, party, date, grams, price, karat, note, method, plan_count, plan_start, plan_month) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(
+        kind,
+        g.direction,
+        g.direction === "repay" ? g.ref_id : null,
+        g.party?.trim() || null,
+        g.date,
+        grams,
+        price,
+        g.karat || null,
+        g.note?.trim() || null,
+        g.method || null,
+        kind === "loan" && g.direction !== "repay" && Number(g.plan_count) > 0 ? Math.round(Number(g.plan_count)) : null,
+        kind === "loan" && g.direction !== "repay" && Number(g.plan_count) > 0 ? g.plan_start || g.date.slice(0, 7) : null,
+        g.direction === "repay" ? g.plan_month || null : null
+      );
     return { id: Number(info.lastInsertRowid) };
   });
   ipcMain.handle("gold:update", (_e, g) => {

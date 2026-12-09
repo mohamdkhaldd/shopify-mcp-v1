@@ -161,15 +161,29 @@ module.exports = function register(db, ipcMain, shared) {
     return { ok: true };
   });
 
-  // --- جدول الأقساط: الشهور × كل قسط (اللي اتدفع في شهر ميعاده) ---
+  // --- جدول الأقساط: الشهور × كل قسط. كل خانة: ميعاد القسط في الشهر ده (رقمه
+  // وقيمته) واتدفع ولا لسه، والإجمالي بيبقى «اتدفع كله» لما كل أقساط الشهر تتدفع ---
   ipcMain.handle("hassanInstallments:table", (_e, { from, to }) => {
     const insts = db.prepare("SELECT * FROM hassan_installments ORDER BY id").all();
-    const pays = db.prepare("SELECT installment_id, substr(due_date, 1, 7) AS m, SUM(amount) AS t FROM hassan_installment_payments GROUP BY 1, 2").all();
+    const pays = db.prepare("SELECT * FROM hassan_installment_payments").all();
     const ms = monthsBetween(from, to);
+    const monthIndex = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
     const rows = ms.map((m) => {
-      const by = Object.fromEntries(insts.map((i) => [i.id, pays.find((p) => p.installment_id === i.id && p.m === m)?.t ?? 0]));
-      return { month: m, by, total: Object.values(by).reduce((t, v) => t + v, 0) };
+      const cells = {};
+      for (const i of insts) {
+        const number = monthIndex(m) - monthIndex(i.start_date.slice(0, 7)) + 1;
+        const paid = pays.filter((p) => p.installment_id === i.id && p.due_date.slice(0, 7) === m);
+        if (paid.length) {
+          cells[i.id] = { number: paid[0].number, due: i.amount, paid: true, paidAmount: paid.reduce((t, p) => t + p.amount, 0), paymentId: paid[0].id, paidDate: paid[0].paid_date };
+        } else if (number >= 1 && (i.count == null || number <= i.count)) {
+          cells[i.id] = { number, due: i.amount, paid: false, paidAmount: 0 };
+        }
+      }
+      const list = Object.values(cells);
+      const due = list.reduce((t, c) => t + c.due, 0);
+      const paidAmount = list.reduce((t, c) => t + c.paidAmount, 0);
+      return { month: m, cells, due, paidAmount, allPaid: list.length > 0 && list.every((c) => c.paid) };
     });
-    return { installments: insts.map((i) => ({ id: i.id, title: i.title, amount: i.amount })), rows };
+    return { installments: insts.map((i) => ({ id: i.id, title: i.title, amount: i.amount, count: i.count })), rows };
   });
 };

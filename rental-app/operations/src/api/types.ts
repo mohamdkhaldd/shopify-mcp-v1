@@ -141,7 +141,8 @@ export interface EquipmentSummary {
   distribution: PartnerDistributionRow[];
 }
 
-export type PaymentMethod = "wallet" | "instapay" | "cash" | "vodafone_cash";
+// eslint-disable-next-line @typescript-eslint/ban-types
+export type PaymentMethod = "wallet" | "instapay" | "cash" | "vodafone_cash" | (string & {});
 
 export interface EmployeeAdvance {
   id: number;
@@ -470,7 +471,8 @@ export interface PartnerDetail {
   payments: PartnerPayment[];
 }
 
-export type TreasuryAccountName = "wallet" | "instapay" | "cash" | "vodafone_cash";
+// eslint-disable-next-line @typescript-eslint/ban-types
+export type TreasuryAccountName = "wallet" | "instapay" | "cash" | "vodafone_cash" | (string & {});
 
 export interface TreasuryAccount {
   id: number;

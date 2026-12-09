@@ -40,7 +40,11 @@ function addMonths(dateStr, n) {
 function installmentState(db, inst) {
   const payments = db.prepare("SELECT * FROM hassan_installment_payments WHERE installment_id = ? ORDER BY number, id").all(inst.id);
   const paidCount = payments.length;
-  const done = inst.count != null && paidCount >= inst.count;
+  // أصغر رقم قسط لسه ما اتدفعش (ممكن تدفع قسط شهر قدام من الجدول)
+  const paidNums = new Set(payments.map((p) => p.number));
+  let next = 1;
+  while (paidNums.has(next)) next++;
+  const done = inst.count != null && next > inst.count;
   return {
     ...inst,
     payments,
@@ -49,8 +53,8 @@ function installmentState(db, inst) {
     remainingCount: inst.count != null ? Math.max(0, inst.count - paidCount) : null,
     remainingAmount: inst.count != null ? Math.max(0, inst.count - paidCount) * inst.amount : null,
     done,
-    nextNumber: done ? null : paidCount + 1,
-    nextDue: done ? null : addMonths(inst.start_date, paidCount),
+    nextNumber: done ? null : next,
+    nextDue: done ? null : addMonths(inst.start_date, next - 1),
   };
 }
 
@@ -477,19 +481,24 @@ function registerExtraHandlers(db, owed, ipcOverride) {
     return { ok: true };
   });
   // "دفعت": القسط الجاي بيتسجل صرف من الكوميشن (طالع من الحساب ده في خزنة الشركة).
-  ipcMain.handle("installments:pay", (_e, { id, date, method, amount }) => {
+  ipcMain.handle("installments:pay", (_e, { id, date, method, amount, number }) => {
     const inst = installmentsAll().find((i) => i.id === id);
     if (!inst) throw new Error("القسط مش موجود");
     if (inst.done) throw new Error("الأقساط دي خلصت");
+    // من جدول الأقساط: بتدفع قسط شهر معيّن (رقمه)، وإلا القسط الجاي
+    const num = Number(number) > 0 ? Math.round(Number(number)) : inst.nextNumber;
+    if (inst.count != null && num > inst.count) throw new Error("رقم القسط أكبر من عدد الأقساط");
+    if (inst.payments.some((p) => p.number === num)) throw new Error("القسط ده اتدفع قبل كده");
+    const due = addMonths(inst.start_date, num - 1);
     const value = Number(amount) > 0 ? Number(amount) : inst.amount;
     const tx = db.transaction(() => {
-      const description = `قسط ${inst.title} (${inst.nextNumber}${inst.count ? ` من ${inst.count}` : ""})`;
+      const description = `قسط ${inst.title} (${num}${inst.count ? ` من ${inst.count}` : ""})`;
       const expenseId = db
         .prepare("INSERT INTO hassan_treasury_expenses (date, amount, description, category, method) VALUES (?, ?, ?, 'أقساط', ?)")
         .run(date || today(), value, description, method || "cash").lastInsertRowid;
       db.prepare(
         "INSERT INTO hassan_installment_payments (installment_id, number, due_date, paid_date, amount, treasury_expense_id) VALUES (?, ?, ?, ?, ?, ?)"
-      ).run(id, inst.nextNumber, inst.nextDue, date || today(), value, expenseId);
+      ).run(id, num, due, date || today(), value, expenseId);
     });
     tx();
     return installmentState(db, db.prepare("SELECT * FROM hassan_installments WHERE id = ?").get(id));

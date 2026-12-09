@@ -48,8 +48,18 @@ export default function TempPartners() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-lg font-extrabold text-slate-900">
-                {t.name} <span className="text-sm font-semibold text-slate-500">— {t.equipment_name} — {t.mode === "fixed" ? `${formatEGP(t.day_amount)} في يوم الشغل` : `${t.pct}% من كوميشن حسن`}</span>
+                {t.name} <span className="text-sm font-semibold text-slate-500">— {t.equipment_name} — {t.mode === "fixed" ? `${formatEGP(t.day_amount)} في يوم الشغل` : t.mode === "stake" ? "حسب فلوسه على كل معدة" : `${t.pct}% من كوميشن حسن`}</span>
               </div>
+              {t.mode === "stake" && t.stakes && (
+                <div className="text-xs text-slate-600 mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
+                  {t.stakes.map((s) => (
+                    <span key={s.equipment_id}>
+                      <b>{s.equipment_name}</b>: دخل {formatEGP(s.amount)} من سعر سوق {formatEGP(s.market_price)} = <b className="text-primary-dark">{s.pct}%</b>
+                      {s.purchase_price ? ` (اتشرت بـ ${formatEGP(s.purchase_price)})` : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
               <div className="text-xs text-slate-500 mt-0.5">
                 دفع {formatEGP(t.principal)} يوم {t.start_date}
                 {t.method_in ? ` (دخلت ${paymentMethodLabel(t.method_in)})` : ""}
@@ -182,7 +192,8 @@ function Box({ label, v, strong }: { label: string; v: number; strong?: boolean 
 }
 
 function EditDialog({ t, onClose, onDone }: { t: Partial<TempPartner>; onClose: () => void; onDone: () => void }) {
-  const [f, setF] = useState<Partial<TempPartner>>(t);
+  const [f, setF] = useState<Partial<TempPartner>>({ ...t, mode: t.mode ?? (t.id ? "pct" : "stake"), stakes: t.stakes?.length ? t.stakes : [{ equipment_id: 0, amount: 0, purchase_price: null, market_price: 0, pct: 0 }] });
+  const isStake = f.mode === "stake";
   const [equipment, setEquipment] = useState<{ id: number; name: string }[]>([]);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -204,29 +215,34 @@ function EditDialog({ t, onClose, onDone }: { t: Partial<TempPartner>; onClose: 
           اسمه
           <input value={f.name ?? ""} onChange={(e) => setF({ ...f, name: e.target.value })} className={cls} autoFocus />
         </label>
-        <label className="grid gap-1 font-semibold text-slate-600">
-          المعدة
-          <select value={f.equipment_id ?? ""} onChange={(e) => setF({ ...f, equipment_id: Number(e.target.value) })} className={cls}>
-            <option value="">اختار</option>
-            {equipment.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1 font-semibold text-slate-600">
-          المبلغ اللي إداهولك
-          <input type="number" min="0" step="any" value={f.principal ?? ""} onChange={(e) => setF({ ...f, principal: Number(e.target.value) })} className={cls} />
-        </label>
+        {!isStake && (
+          <label className="grid gap-1 font-semibold text-slate-600">
+            المعدة
+            <select value={f.equipment_id ?? ""} onChange={(e) => setF({ ...f, equipment_id: Number(e.target.value) })} className={cls}>
+              <option value="">اختار</option>
+              {equipment.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!isStake && (
+          <label className="grid gap-1 font-semibold text-slate-600">
+            المبلغ اللي إداهولك
+            <input type="number" min="0" step="any" value={f.principal ?? ""} onChange={(e) => setF({ ...f, principal: Number(e.target.value) })} className={cls} />
+          </label>
+        )}
         <label className="grid gap-1 font-semibold text-slate-600">
           بياخد من كوميشن حسن
-          <select value={f.mode ?? "pct"} onChange={(e) => setF({ ...f, mode: e.target.value as "pct" | "fixed" })} className={cls}>
-            <option value="pct">نسبة من كوميشن حسن على المعدة</option>
-            <option value="fixed">مبلغ في كل يوم شغل</option>
+          <select value={f.mode ?? "stake"} onChange={(e) => setF({ ...f, mode: e.target.value as "pct" | "fixed" | "stake" })} className={cls}>
+            <option value="stake">نسبة من سعر السوق حسب فلوسه على كل معدة</option>
+            <option value="pct">نسبة ثابتة من كوميشن حسن على معدة</option>
+            <option value="fixed">مبلغ في كل يوم شغل على معدة</option>
           </select>
         </label>
-        {f.mode === "fixed" ? (
+        {isStake ? null : f.mode === "fixed" ? (
           <label className="grid gap-1 font-semibold text-slate-600">
             المبلغ في اليوم
             <input type="number" min="0" step="any" value={f.day_amount ?? ""} onChange={(e) => setF({ ...f, day_amount: Number(e.target.value) })} className={cls} />
@@ -236,6 +252,56 @@ function EditDialog({ t, onClose, onDone }: { t: Partial<TempPartner>; onClose: 
             نسبته من كوميشن حسن على المعدة %
             <input type="number" min="0" max="100" step="any" value={f.pct ?? ""} onChange={(e) => setF({ ...f, pct: Number(e.target.value) })} className={cls} />
           </label>
+        )}
+        {isStake && (
+          <div className="sm:col-span-2 space-y-2 rounded-xl bg-slate-50 p-3">
+            <div className="font-bold text-slate-700">
+              فلوسه على كل معدة <span className="font-normal text-slate-400">— الإجمالي {formatEGP((f.stakes ?? []).reduce((a, x) => a + (Number(x.amount) || 0), 0))}</span>
+            </div>
+            <div className="text-[11px] text-slate-400">اكتب لكل معدة كام دخّل فيها وسعرها في السوق — نسبته = فلوسه ÷ سعر السوق، وبتتخصم من كوميشن حسن على المعدة دي.</div>
+            {(f.stakes ?? []).map((st, i) => {
+              const set = (patch: Partial<NonNullable<TempPartner["stakes"]>[number]>) => setF({ ...f, stakes: (f.stakes ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+              const pct = Number(st.amount) > 0 && Number(st.market_price) > 0 ? Math.round((Number(st.amount) / Number(st.market_price)) * 10000) / 100 : null;
+              return (
+                <div key={i} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+                  <label className="grid gap-0.5 text-[11px] text-slate-400">
+                    المعدة
+                    <select value={st.equipment_id || ""} onChange={(e) => set({ equipment_id: Number(e.target.value) })} className={cls}>
+                      <option value="">اختار</option>
+                      {equipment.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="grid gap-0.5 text-[11px] text-slate-400">
+                    دخّل فيها
+                    <input type="number" min="0" step="any" value={st.amount || ""} onChange={(e) => set({ amount: Number(e.target.value) })} className={cls} />
+                  </label>
+                  <label className="grid gap-0.5 text-[11px] text-slate-400">
+                    اتشرت بكام
+                    <input type="number" min="0" step="any" value={st.purchase_price ?? ""} onChange={(e) => set({ purchase_price: e.target.value ? Number(e.target.value) : null })} className={cls} />
+                  </label>
+                  <label className="grid gap-0.5 text-[11px] text-slate-400">
+                    سعرها في السوق
+                    <input type="number" min="0" step="any" value={st.market_price || ""} onChange={(e) => set({ market_price: Number(e.target.value) })} className={cls} />
+                  </label>
+                  <div className="flex items-center gap-2 pb-2">
+                    <b className="text-primary-dark">{pct != null ? `${pct}%` : "—"}</b>
+                    {(f.stakes ?? []).length > 1 && (
+                      <button type="button" onClick={() => setF({ ...f, stakes: (f.stakes ?? []).filter((_, j) => j !== i) })} className="text-xs text-rose-500 font-semibold">
+                        شيل
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            <button type="button" onClick={() => setF({ ...f, stakes: [...(f.stakes ?? []), { equipment_id: 0, amount: 0, purchase_price: null, market_price: 0, pct: 0 }] })} className="text-xs font-semibold text-primary">
+              + معدة تانية
+            </button>
+          </div>
         )}
         <label className="grid gap-1 font-semibold text-slate-600">
           من يوم

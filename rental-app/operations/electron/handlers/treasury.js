@@ -42,9 +42,24 @@ module.exports = function register(db, ipcMain, shared) {
     db.prepare("UPDATE treasury_accounts SET label = ? WHERE id = ?").run(String(label ?? "").trim() || null, id);
     return { ok: true };
   });
-  ipcMain.handle("treasury:labels", () =>
-    Object.fromEntries(db.prepare("SELECT name, label FROM treasury_accounts").all().map((r) => [r.name, r.label || ACCOUNT_NAME_AR[r.name] || r.name]))
-  );
+  ipcMain.handle("treasury:labels", () => ({
+    ...Object.fromEntries(db.prepare("SELECT name, label FROM treasury_accounts ORDER BY id").all().map((r) => [r.name, r.label || ACCOUNT_NAME_AR[r.name] || r.name])),
+    // اسم خزنة صاحب الكوميشن لو انت كتبته (فاضي = «خزنة <الاسم>»)
+    ...(db.prepare("SELECT value FROM app_settings WHERE key = 'hassan_treasury_label'").get()?.value ? { hassan: db.prepare("SELECT value FROM app_settings WHERE key = 'hassan_treasury_label'").get().value } : {}),
+  }));
+  ipcMain.handle("treasury:renameHassan", (_e, { label }) => {
+    db.prepare("INSERT INTO app_settings (key, value) VALUES ('hassan_treasury_label', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(String(label ?? "").trim());
+    return { ok: true };
+  });
+  // خزنة جديدة (بنك، محفظة…): كارت جديد باسمك، وبتظهر في كل أماكن الدفع
+  ipcMain.handle("treasury:create", (_e, { label }) => {
+    const name = String(label ?? "").trim();
+    if (!name) throw new Error("اكتب اسم الخزنة");
+    if (db.prepare("SELECT 1 FROM treasury_accounts WHERE label = ? OR name = ?").get(name, name)) throw new Error("فيه خزنة بالاسم ده");
+    const key = `acct_${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+    const id = Number(db.prepare("INSERT INTO treasury_accounts (name, current_balance, label) VALUES (?, 0, ?)").run(key, name).lastInsertRowid);
+    return { id, name: key };
+  });
 
   ipcMain.handle("treasury:setOpening", (_e, { id, opening_balance, opening_date }) => {
     db.prepare("UPDATE treasury_accounts SET opening_balance = ?, opening_date = ? WHERE id = ?").run(

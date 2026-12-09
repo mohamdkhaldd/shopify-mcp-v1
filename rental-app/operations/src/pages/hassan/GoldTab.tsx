@@ -30,6 +30,10 @@ const todayISO = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 const KARATS = ["24", "21", "18"];
+const nextMonth = (d: string) => {
+  const [y, m] = d.slice(0, 7).split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+};
 const gr = (n: number) => `${Number(n.toFixed(3)).toLocaleString("en-US")} جم`;
 const Gain = ({ v }: { v: number }) => (
   <span className={`font-extrabold ${v > 0.005 ? "text-emerald-700" : v < -0.005 ? "text-rose-600" : "text-slate-500"}`}>
@@ -84,12 +88,26 @@ function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChang
   const [price, setPrice] = useState("");
   const [karat, setKarat] = useState("21");
   const [note, setNote] = useState("");
+  const [planCount, setPlanCount] = useState("");
+  const [planStart, setPlanStart] = useState("");
   const [err, setErr] = useState("");
   async function add(e: FormEvent) {
     e.preventDefault();
     setErr("");
     try {
-      await goldApi.add({ kind: "loan", direction, party, date, grams: Number(grams), price: Number(price), karat, note, method: method || null });
+      await goldApi.add({
+        kind: "loan",
+        direction,
+        party,
+        date,
+        grams: Number(grams),
+        price: Number(price),
+        karat,
+        note,
+        method: method || null,
+        ...(Number(planCount) > 0 ? { plan_count: Number(planCount), plan_start: planStart || nextMonth(date) } : {}),
+      });
+      setPlanCount("");
       setGrams("");
       setPrice("");
       setNote("");
@@ -121,6 +139,16 @@ function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChang
         <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="سعر الجرام يومها" className={`${cls} w-32`} />
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ملاحظة" className={cls} />
         <MethodSelect value={method} onChange={setMethod} cashIn={direction === "borrow"} allowNone />
+        <label className="grid gap-0.5 text-[11px] text-slate-400">
+          هتسددها على كام شهر (اختياري)
+          <input type="number" min="1" step="1" value={planCount} onChange={(e) => setPlanCount(e.target.value)} placeholder="زي: ٦ شهور" className={`${cls} w-28`} />
+        </label>
+        {Number(planCount) > 0 && (
+          <label className="grid gap-0.5 text-[11px] text-slate-400">
+            أول شهر سداد
+            <input type="month" value={planStart || nextMonth(date)} onChange={(e) => setPlanStart(e.target.value)} className={cls} />
+          </label>
+        )}
         <button type="submit" disabled={!party.trim() || !grams || !price} className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold disabled:opacity-50">
           سجّل
         </button>

@@ -432,7 +432,7 @@ function License({ plan }: { plan: SettingsView["plan"] }) {
         {s.products.includes("operations") && (
           <div className="pt-1">
             <Button primary onClick={() => shellApi.open("operations")}>
-              افتح برنامج التشغيل
+              افتح برنامج إدارة المعدات
             </Button>
           </div>
         )}

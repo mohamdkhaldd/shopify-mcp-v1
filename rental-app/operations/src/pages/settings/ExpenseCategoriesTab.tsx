@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { expenseCategoriesApi } from "../../api/client";
 import { ExpenseCategory } from "../../api/types";
 import Icon from "../../components/Icon";
+import { toast } from "../../components/Dialogs";
 import { useUndo } from "../../context/UndoContext";
 import { person } from "../../person";
 import { EXPENSE_GROUPS } from "../../utils/expenseGroups";
@@ -39,7 +40,14 @@ export default function ExpenseCategoriesTab() {
   async function handleDelete(id: number) {
     const item = items.find((i) => i.id === id);
     if (!item) return;
-    await expenseCategoriesApi.remove(id);
+    setItems((list) => list.filter((i) => i.id !== id)); // يختفي فورًا، مش بعد ما الحفظ يخلص
+    try {
+      await expenseCategoriesApi.remove(id);
+    } catch (e) {
+      await refresh();
+      toast((e as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""), "bad");
+      return;
+    }
     await refresh();
     pushUndo(`اتمسح نوع المصروف "${item.name}"`, async () => {
       await expenseCategoriesApi.create(item.name, item.counts_as_commission, !!item.own_fund, item.grp ?? undefined);

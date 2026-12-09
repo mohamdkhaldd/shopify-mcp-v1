@@ -40,7 +40,7 @@ export default function Sidebar({ active, onSelect, open = false }: SidebarProps
           <CompanyLogo />
           <div>
             <div className="font-bold text-slate-900 leading-tight">{brand.name}</div>
-            <div className="text-xs text-slate-400 leading-tight">التشغيل</div>
+            <div className="text-xs text-slate-400 leading-tight">إدارة المعدات</div>
           </div>
         </div>
       </div>

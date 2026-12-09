@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { setupOperationsDatabase } from "../electron/operationsDb";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const makeShared = require("../operations/electron/shared.js");
-const sections = ["dailyLogs", "treasury", "hassanWorkers", "dashboard", "dues", "tax", "certificates", "gold", "equipmentProfit", "expenseCategories", "order", "tables", "tempPartners", "store"].map((n) => require(`../operations/electron/handlers/${n}.js`));
+const sections = ["dailyLogs", "treasury", "hassanWorkers", "dashboard", "dues", "tax", "certificates", "gold", "equipmentProfit", "expenseCategories", "order", "tables", "tempPartners", "store", "monthlyExpenses"].map((n) => require(`../operations/electron/handlers/${n}.js`));
 
 // شاشات التشغيل بتنادي على الدوال دي بنفس الأسماء (ipcMain.handle)
 function ops() {
@@ -471,5 +471,108 @@ describe("التشغيل: خزنة صاحب الكوميشن وحسابه", () =
     expect(moves.filter((m: { src: string }) => m.src === "hassan_transfers" || m.src === "hassan_rentals").map((m: { amount: number }) => m.amount).sort()).toEqual([2350, 3000]);
     // مصاريفه من خزنته مش طالعة من خزنة الشركة
     expect(moves.some((m: { src: string }) => m.src === "hassan_treasury_expenses")).toBe(false);
+  });
+});
+
+describe("التشغيل: شراكة مؤقتة على كذا معدة، جدول الأقساط، ديون الدهب، الخزن", () => {
+  const withHassan = () => {
+    const o = ops();
+    const h: Record<string, (e: unknown, a: unknown) => any> = {};
+    const shared = { ...makeShared(o.db), pushToCloud() {} };
+    const ipc = { handle: (c: string, f: (e: unknown, a: unknown) => any) => (h[c] = f) };
+    require("../operations/electron/handlers/hassanAccount.js")(o.db, ipc, shared);
+    require("../operations/electron/handlers/gold.js")(o.db, ipc);
+    const call2 = (c: string, a: unknown) => (require("../operations/electron/calc.js").clearCalcCache(), h[c](null, a));
+    return { ...o, call2, shared };
+  };
+  const work = (call: (c: string, a: unknown) => any, eq: number, d: string) => {
+    call("dailyLogs:upsert", { equipment_id: eq, date: d, role: "driver", shift_label: "", person_name: "", actual_hours: 8, base_hours: 8, day_rate: 900 });
+    call("dailyLogs:upsert", { equipment_id: eq, date: d, role: "contractor", shift_label: "", person_name: "النور", actual_hours: 8, base_hours: 8, day_rate: 1000 });
+  };
+
+  it("٣٠٠ ألف على معدتين: نسبته من سعر السوق على كل معدة وبتتخصم من كوميشن حسن", () => {
+    const { db, call, shared } = withHassan();
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر'), (2, 'بوكلين')").run();
+    for (const d of ["2026-12-02", "2026-12-03"]) {
+      work(call, 1, d);
+      work(call, 2, d);
+    }
+    const before = shared.computeCommissionRows("2026-12").total; // 100 × يومين × معدتين = 400
+    expect(before).toBe(400);
+    call("tempPartners:save", {
+      name: "عم سيد", mode: "stake", start_date: "2026-12-01", method_in: "cash",
+      stakes: [
+        { equipment_id: 1, amount: 100000, purchase_price: 900000, market_price: 1000000 }, // 10%
+        { equipment_id: 2, amount: 200000, purchase_price: 400000, market_price: 800000 }, // 25%
+      ],
+    });
+    const t = call("tempPartners:list", {})[0];
+    expect(t.principal).toBe(300000);
+    expect(t.stakes.map((s: { pct: number }) => s.pct)).toEqual([10, 25]);
+    // 10% × 200 + 25% × 200 = 70، من كوميشن حسن، وأرباح المعدة زي ما هي
+    expect(t.rows.find((r: { month: string }) => r.month === "2026-12")).toMatchObject({ share: 70 });
+    expect(shared.computeCommissionRows("2026-12").total).toBeCloseTo(before - 70, 5);
+    expect(call("equipment:summary", { equipment_id: 1, month: "2026-12" }).netProfit).toBe(1800);
+    expect(() => call("tempPartners:save", { name: "س", mode: "stake", start_date: "2026-12-01", stakes: [{ equipment_id: 1, amount: 2000000, market_price: 1000000 }] })).toThrow(/أكبر من سعر المعدة/);
+  });
+
+  it("جدول الأقساط: ادفع قسط شهر معيّن بيلوّنه، وإجمالي الشهر بيخلص لما كله يتدفع", () => {
+    const { call, call2 } = withHassan();
+    call("installments:create", { title: "عربية", amount: 1000, count: 3, start_date: "2026-12-05", note: null });
+    call("installments:create", { title: "جمعية", amount: 500, count: null, start_date: "2026-12-10", note: null });
+    let t = call2("hassanInstallments:table", { from: "2026-12", to: "2027-02" });
+    expect(t.rows[0]).toMatchObject({ due: 1500, paidAmount: 0, allPaid: false });
+    expect(t.rows[2].cells[1].number).toBe(3);
+    // ادفع قسط يناير (رقم ٢) قبل ديسمبر
+    call("installments:pay", { id: 1, date: "2027-01-05", method: "cash", number: 2 });
+    expect(() => call("installments:pay", { id: 1, date: "2027-01-05", method: "cash", number: 2 })).toThrow(/اتدفع قبل كده/);
+    call("installments:pay", { id: 2, date: "2026-12-10", method: "cash", number: 1 });
+    call("installments:pay", { id: 1, date: "2026-12-05", method: "cash" }); // الجاي = رقم ١
+    t = call2("hassanInstallments:table", { from: "2026-12", to: "2027-02" });
+    expect(t.rows[0]).toMatchObject({ allPaid: true, paidAmount: 1500 });
+    expect(t.rows[1].cells[1]).toMatchObject({ paid: true, number: 2 });
+    expect(t.rows[1].allPaid).toBe(false); // جمعية يناير لسه
+    expect(call("installments:list", {}).find((i: { id: number }) => i.id === 1)).toMatchObject({ paidCount: 2, nextNumber: 3 });
+  });
+
+  it("ديون الدهب بخطة شهور: كل شهر جرامات، وكسبت ولا خسرت، والحصيلة في الآخر", () => {
+    const { call2 } = withHassan();
+    const { id } = call2("gold:add", { kind: "loan", direction: "borrow", party: "أحمد", date: "2026-12-01", grams: 30, price: 4000, karat: "21", plan_count: 3, plan_start: "2027-01" });
+    let l = call2("gold:summary", {}).loans[0];
+    expect(l.plan.months.map((m: { month: string; grams: number }) => `${m.month}:${m.grams}`)).toEqual(["2027-01:10", "2027-02:10", "2027-03:10"]);
+    call2("gold:add", { kind: "loan", direction: "repay", ref_id: id, date: "2027-01-28", grams: 10, price: 4200, plan_month: "2027-01" }); // الدهب غلي: خسرت
+    expect(() => call2("gold:add", { kind: "loan", direction: "repay", ref_id: id, date: "2027-01-29", grams: 10, price: 4200, plan_month: "2027-01" })).toThrow(/اتسدد قبل كده/);
+    call2("gold:add", { kind: "loan", direction: "repay", ref_id: id, date: "2027-02-28", grams: 10, price: 3900, plan_month: "2027-02" }); // رخص: كسبت
+    l = call2("gold:summary", {}).loans[0];
+    expect(l.plan.months[0].repay.gain).toBe(-2000);
+    expect(l.plan.months[1].repay.gain).toBe(1000);
+    expect(l.gain).toBe(-1000);
+    expect(l.paidValue).toBe(10 * 4200 + 10 * 3900);
+    expect(l.remaining).toBe(10);
+  });
+
+  it("خزنة جديدة باسمك بتتحط في كل أماكن الدفع، واسم خزنة حسن بإيدك، ونوع مصروف مستخدم مبيتمسحش", () => {
+    const { db, call, call2 } = withHassan();
+    const a = call("treasury:create", { label: "بنك مصر" });
+    expect(() => call("treasury:create", { label: "بنك مصر" })).toThrow(/فيه خزنة/);
+    call("treasury:renameHassan", { label: "بنك حسن" });
+    const labels = call("treasury:labels", {});
+    expect(labels[a.name]).toBe("بنك مصر");
+    expect(labels.hassan).toBe("بنك حسن");
+    expect(call("treasury:list", {}).some((r: { name: string; name_ar: string }) => r.name === a.name && r.name_ar === "بنك مصر")).toBe(true);
+    // الدفع من الخزنة الجديدة بيحسب في رصيدها
+    call("treasury:setOpening", { id: a.id, opening_balance: 10000, opening_date: "2026-01-01" });
+    call("hassanTreasury:create", { date: "2026-12-11", amount: 400, description: "بنزين", category: "بنزين", method: a.name });
+    expect(call("treasury:summary", { month: "2026-12" }).find((r: { id: number }) => r.id === a.id).balance).toBe(9600);
+    // رأس مال السنة الجديدة: رصيد من يوم معيّن + التزامات
+    call("treasury:setOpening", { id: a.id, opening_balance: 50000, opening_date: "2027-01-01" });
+    call("dues:addManual", { title: "رصيد بداية السنة", party: "فلان", amount: 7000, due_date: "2027-01-01", direction: "receive", repeat_monthly: false });
+    expect(call("treasury:summary", { month: "2027-01" }).find((r: { id: number }) => r.id === a.id).balance).toBe(50000);
+    expect(call2("hassanAccount:cash", {})).toBeDefined();
+    // نوع مصروف مستخدم
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
+    const cat = call("expenseCategories:create", { name: "زيت", grp: "maintenance" });
+    call("monthlyExpenses:create", { equipment_id: 1, month: "2026-12", date: "2026-12-05", category_id: cat.id, amount: 100, payment_method: null, note: null, receipt_image: null });
+    expect(() => call("expenseCategories:delete", { id: cat.id })).toThrow(/مستخدم في 1 مصروف/);
   });
 });

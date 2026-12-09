@@ -187,7 +187,14 @@ module.exports = function makeShared(db) {
     const base = computeBaseCommissionRows(month);
     let tps = [];
     try {
-      tps = db.prepare("SELECT t.*, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id").all();
+      // كل شريك مؤقت × كل معدة ليه فيها نصيب
+      tps = db
+        .prepare(
+          `SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, t.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id WHERE COALESCE(t.mode, 'pct') <> 'stake'
+           UNION ALL
+           SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, s.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partner_stakes s JOIN temp_partners t ON t.id = s.temp_partner_id JOIN equipment e ON e.id = s.equipment_id`
+        )
+        .all();
     } catch {
       return base;
     }
@@ -210,9 +217,9 @@ module.exports = function makeShared(db) {
         }
       }
       for (const m of ms) {
-        const x = tempPartnerShares(db, tp.equipment_id, m).find((s) => s.tp.id === tp.id);
+        const x = tempPartnerShares(db, tp.eq_id, m).find((s) => s.tp.id === tp.id);
         if (!x || !x.share) continue;
-        rows.push({ equipment_id: tp.equipment_id, equipment_name: tp.equipment_name, date: `${m}-01`, source: "temp", category_name: `شريك مؤقت — ${tp.name}`, commission: -x.share });
+        rows.push({ equipment_id: tp.eq_id, equipment_name: tp.equipment_name, date: `${m}-01`, source: "temp", category_name: `شريك مؤقت — ${tp.name}`, commission: -x.share });
       }
     }
     rows.sort((a, b) => a.date.localeCompare(b.date));
