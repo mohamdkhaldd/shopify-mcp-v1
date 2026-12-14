@@ -688,7 +688,7 @@
         </div>
       </div>`, { back: true });
     $("#share").onclick = async () => {
-      const text = `كود تفعيل ${k.products.map((p) => PRODUCTS[p] || p).join(" + ")}: ${k.key}\n\nاللابتوب: ${LINKS.windows}\nالتابلت: ${LINKS.android}\nالآيفون / المتصفح: ${LINKS.web}`;
+      const text = `كود تفعيل ${k.products.map((p) => PRODUCTS[p] || p).join(" + ")}: ${k.key}\n\nاللابتوب: ${LINKS.windows}\nالتابلت: ${LINKS.android}\nالآيفون / المتصفح (افتح اللينك كامل لحد mk-tech/ — لو ظهر 404 يبقى اتقطع):\n${LINKS.web}`;
       try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast("اتنسخ ✓"); } } catch {}
     };
   }

@@ -52,7 +52,7 @@ const b = (text) => t(text, { bold: true, size: 21 });
               margins: { top: 140, bottom: 120, left: 200, right: 220 },
               children: [
                 p([t(`${n}. ${title}`, { bold: true, size: 28, color: NAVY }), t(`   ${sub}`, { size: 19, color: MUTED })], { spacing: { after: 60 } }),
-                p(new ExternalHyperlink({ link: LINKS[key], children: [new TextRun({ text: LINKS[key], style: "Hyperlink", font: "Segoe UI", size: 16 })] }), { alignment: AlignmentType.LEFT, bidirectional: false, spacing: { after: 100 } }),
+                p(new ExternalHyperlink({ link: LINKS[key], children: [new TextRun({ text: LINKS[key], style: "Hyperlink", font: "Segoe UI", size: 22, bold: true })] }), { alignment: AlignmentType.LEFT, bidirectional: false, spacing: { after: 100 } }),
                 ...stepsList,
               ],
             }),
@@ -131,7 +131,7 @@ const b = (text) => t(text, { bold: true, size: 21 });
         ], 2),
         gap(),
         device("آيفون أو آيباد", "من غير تسطيب", "web", [
-          ["افتح اللينك من ", b("Safari"), "."],
+          ["افتح اللينك من ", b("Safari"), " ", b("كامل لحد /mk-tech/ في الآخر"), " — لو ظهرت صفحة 404 يبقى اللينك اتقطع منك."],
           ["زرار المشاركة ← ", b("إضافة إلى الشاشة الرئيسية"), " ← إضافة."],
           "افتح أيقونة MK-Tech من الشاشة واكتب الكود. بيشتغل كمان من غير نت.",
         ], 3),
