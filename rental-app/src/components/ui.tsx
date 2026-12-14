@@ -12,11 +12,11 @@ export function PageHeader({ title, subtitle, children }: { title: string; subti
   );
 }
 
-export function Panel({ title, hint, actions, children, className = "" }: { title?: ReactNode; hint?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({ title, hint, actions, children, className = "", noPrintHead = false }: { title?: ReactNode; hint?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; noPrintHead?: boolean }) {
   return (
     <section className={`bg-surface border border-line rounded-card min-w-0 ${className}`}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 border-b border-line">
+        <div className={`flex flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 border-b border-line ${noPrintHead ? "no-print" : ""}`}>
           <h2 className="m-0 font-display text-[15px] font-bold">{title}</h2>
           {hint && <span className="text-xs font-semibold text-muted">{hint}</span>}
           {actions && <div className="no-print flex flex-wrap gap-2">{actions}</div>}

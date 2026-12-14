@@ -53,83 +53,12 @@ async function shareFile(name: string, bytes: Uint8Array, title: string) {
   return name;
 }
 
-// Like the laptop, a statement prints on one A4 sheet: Android's print doesn't
-// shrink by itself, so measure the page at A4 width with the print CSS in a
-// hidden frame and lower the base font size (all sizes are rem) until it fits.
-// Same method as the old app's tablet.
-const A4_PRINTABLE_PX = { width: 733, height: 1062 };
-const BASE_PRINT_FONT_PX = 10;
-function fitPrintToOnePage() {
-  const allCss: string[] = [];
-  const printCss: string[] = [];
-  for (const sheet of Array.from(document.styleSheets)) {
-    let rules: CSSRuleList;
-    try {
-      rules = sheet.cssRules;
-    } catch {
-      continue;
-    }
-    for (const rule of Array.from(rules)) {
-      if (rule instanceof CSSMediaRule && rule.media.mediaText.includes("print")) {
-        for (const inner of Array.from(rule.cssRules)) if (!(inner instanceof CSSPageRule)) printCss.push(inner.cssText);
-      } else allCss.push(rule.cssText);
-    }
-  }
-  const frame = document.createElement("iframe");
-  frame.style.cssText = `position:fixed;left:-10000px;top:0;width:${A4_PRINTABLE_PX.width}px;height:10px;border:0;visibility:hidden;`;
-  document.body.appendChild(frame);
-  const clone = document.documentElement.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll("script, link[rel='stylesheet'], style").forEach((el) => el.remove());
-  const doc = frame.contentDocument!;
-  doc.open();
-  doc.write(`<!doctype html>${clone.outerHTML}`);
-  doc.close();
-  const style = doc.createElement("style");
-  doc.head.appendChild(style);
-  // بنصغّر الصفحة كلها بنسبة واحدة (zoom) بدل الخط بس: الجدول العريض والهيدر
-  // والخانات بالبكسل كلهم بيصغروا مع بعض، فمفيش حاجة بتتقص ولا بتتداخل.
-  // الصفحة بتتفرد على عرض 733÷النسبة، فبنقيس الطول والعرض على العرض ده.
-  const measure = (zoom: number) => {
-    frame.style.width = `${A4_PRINTABLE_PX.width / zoom}px`;
-    style.textContent = `${allCss.join("\n")}\n${printCss.join("\n")}\nhtml { font-size: ${BASE_PRINT_FONT_PX}px !important; }`;
-    const parts = Array.from(doc.querySelectorAll<HTMLElement>("[data-print-page]"));
-    const whole = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight);
-    // كل قسم معلّم data-print-page ورقة لوحده؛ غير كده الصفحة كلها ورقة واحدة
-    const h = parts.length ? Math.max(...parts.map((el) => el.getBoundingClientRect().height)) : whole;
-    const w = Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth);
-    return { h, w, limitW: A4_PRINTABLE_PX.width / zoom };
-  };
-  const fits = (zoom: number) => {
-    const { h, w, limitW } = measure(zoom);
-    return h * zoom <= A4_PRINTABLE_PX.height * 0.94 && w <= limitW + 2;
-  };
-  let zoom = 1;
-  if (!fits(1)) {
-    let lo = 0.25;
-    let hi = 1;
-    for (let i = 0; i < 10; i++) {
-      const mid = (lo + hi) / 2;
-      if (fits(mid)) lo = mid;
-      else hi = mid;
-    }
-    zoom = lo;
-  }
-  frame.remove();
-  const printFont = document.createElement("style");
-  printFont.textContent = `@media print { html { zoom: ${zoom.toFixed(3)}; } }`;
-  document.head.appendChild(printFont);
-  return () => printFont.remove();
-}
-
-async function print(singlePage: boolean, native: boolean) {
-  const cleanup = singlePage ? fitPrintToOnePage() : () => {};
+async function print(native: boolean) {
   try {
     if (!native) throw new Error("web");
     await Printer.print({ name: document.title || "MK-Tech" });
   } catch {
     window.print();
-  } finally {
-    setTimeout(cleanup, native ? 60000 : 1000);
   }
 }
 
@@ -178,7 +107,7 @@ export function tabletAppHandlers(emit: (channel: string, data: unknown) => void
         sub.remove();
       }
     },
-    "print:preview": ({ singlePage = true }: { singlePage?: boolean }) => print(singlePage, native),
+    "print:preview": () => print(native),
     // Android's and the browser's print screens both have "Save as PDF"
     // ملف متعدد الصفحات (ملف الشريك في التشغيل) بيتطبع بصفحاته زي ما هي.
     // واتساب بس: على التابلت الرابط بيفتح التطبيق، وعلى الويب في تاب جديد
@@ -188,7 +117,7 @@ export function tabletAppHandlers(emit: (channel: string, data: unknown) => void
       else window.open(url, "_blank", "noopener");
       return true;
     },
-    "print:savePdf": ({ singlePage = true }: { singlePage?: boolean } = {}) => print(singlePage, native),
+    "print:savePdf": () => print(native),
     "export:excel": async ({ fileName, sheets }: { fileName: string; sheets: ExcelSheet[] }) => {
       const buf = await buildWorkbook(sheets).xlsx.writeBuffer();
       return deliver(`${fileName}.xlsx`, new Uint8Array(buf as ArrayBuffer), fileName);

@@ -1,3 +1,4 @@
+import { fitPrintToOnePage } from "../utils/printFit";
 import type { ChatRow } from "../../core/services/team";
 import { whatsappUrl } from "../../core/whatsapp";
 import type { ReadRequest, ReadResult } from "../../core/ai/sarkiRead";
@@ -196,14 +197,28 @@ export const appApi = {
   exportExcel: (fileName: string, sheets: ExcelSheet[]) => window.api?.invoke("export:excel", { fileName, sheets }),
   version: (): Promise<string> => window.api?.invoke("app:getVersion") ?? Promise.resolve(""),
   lastBackup: (): Promise<{ file: string; at: string } | null> => window.api?.invoke("backup:last") ?? Promise.resolve(null),
-  printPreview: (singlePage = true) => window.api?.invoke("print:preview", { singlePage }),
+  printPreview: async (singlePage = true) => {
+    const done = singlePage ? fitPrintToOnePage() : () => {};
+    try {
+      return await window.api?.invoke("print:preview", { singlePage });
+    } finally {
+      done();
+    }
+  },
   checkForUpdate: (): Promise<UpdateCheck> => window.api?.invoke("app:checkForUpdate") ?? Promise.resolve({ state: "dev" }),
   /** laptop: restart into the downloaded version; tablet: download the APK at url and open Android's installer */
   installUpdate: (url?: string): Promise<{ ok: boolean; message?: string } | undefined> => window.api?.invoke("app:installUpdate", { url }) ?? Promise.resolve(undefined),
   onUpdateProgress: (cb: (p: { percent: number }) => void) => window.api?.on("app:updateProgress", cb as (d: unknown) => void) ?? (() => {}),
   backupNow: (): Promise<string | null> => window.api?.invoke("backup:now") ?? Promise.resolve(null),
   restoreBackup: (): Promise<{ ok: boolean; message?: string }> => window.api?.invoke("backup:restore") ?? Promise.resolve({ ok: false }),
-  savePdf: (name: string) => window.api?.invoke("print:savePdf", { name }),
+  savePdf: async (name: string) => {
+    const done = fitPrintToOnePage();
+    try {
+      return await window.api?.invoke("print:savePdf", { name });
+    } finally {
+      done();
+    }
+  },
   /** رسالة واتساب جاهزة (لرقم معين أو تختار انت) */
   whatsapp: (phone: string | null | undefined, text: string) => window.api?.invoke("shell:whatsapp", { url: whatsappUrl(phone, text) }),
 };

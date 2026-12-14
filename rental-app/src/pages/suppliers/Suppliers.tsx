@@ -404,9 +404,11 @@ export default function Suppliers({ initialId, initialTab, initialMonth }: { ini
 
   return (
     <div className="grid gap-5">
-      <PageHeader title="أصحاب المعدات" subtitle="اللي بنأجر منهم المعدات — من غير ضريبة">
-        <Button onClick={() => setForm("newSupplier")}>+ صاحب معدة</Button>
-      </PageHeader>
+      <div className={s && tab === "sheet" ? "no-print" : ""}>
+        <PageHeader title="أصحاب المعدات" subtitle="اللي بنأجر منهم المعدات — من غير ضريبة">
+          <Button onClick={() => setForm("newSupplier")}>+ صاحب معدة</Button>
+        </PageHeader>
+      </div>
       {error && <ErrorBox message={error} />}
 
       {!s ? (
@@ -440,6 +442,7 @@ export default function Suppliers({ initialId, initialTab, initialMonth }: { ini
           </div>
 
           <Panel
+            noPrintHead={tab === "sheet"}
             title={s.supplier.name}
             actions={
               <>
@@ -452,8 +455,8 @@ export default function Suppliers({ initialId, initialTab, initialMonth }: { ini
               </>
             }
           >
-            <PrintHeader title={`تصفية صاحب المعدة — ${s.supplier.name}`} subtitle={dateLabel(new Date().toLocaleDateString("en-CA"))} />
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] border-b border-line">
+            {tab !== "sheet" && <PrintHeader title={`تصفية صاحب المعدة — ${s.supplier.name}`} subtitle={dateLabel(new Date().toLocaleDateString("en-CA"))} />}
+            <div className={`grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] border-b border-line ${tab === "sheet" ? "no-print" : ""}`}>
               <Fact label="إجمالي المستحق له">{pounds(s.totals.fromSarkiPt)}</Fact>
               <Fact label="خصومات (دفعناها عنه)" tone="text-tax">
                 {pounds(s.totals.deductionsPt)}

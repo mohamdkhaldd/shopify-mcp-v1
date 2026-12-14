@@ -299,9 +299,12 @@ export default function Clients({ initialId }: { initialId?: number } = {}) {
 
   return (
     <div className="grid gap-5">
-      <PageHeader title="الشركات ومقاولين الباطن" subtitle="اللي واخدين المعدات — الشركات بالضرايب، ومقاولين الباطن من غير ضرايب">
-        <Button onClick={() => setForm("new")}>+ عميل</Button>
-      </PageHeader>
+      {/* طباعة سركي الشيت لوحده: من غير العناوين والأرقام اللي فوقه عشان يتساع في A4 */}
+      <div className={clientId !== undefined && tab === "sheet" ? "no-print" : ""}>
+        <PageHeader title="الشركات ومقاولين الباطن" subtitle="اللي واخدين المعدات — الشركات بالضرايب، ومقاولين الباطن من غير ضرايب">
+          <Button onClick={() => setForm("new")}>+ عميل</Button>
+        </PageHeader>
+      </div>
       {error && <ErrorBox message={error} />}
 
       {!s || !c ? (
@@ -335,6 +338,7 @@ export default function Clients({ initialId }: { initialId?: number } = {}) {
           </div>
 
           <Panel
+            noPrintHead={tab === "sheet"}
             title={c.name}
             actions={
               <>
@@ -349,8 +353,8 @@ export default function Clients({ initialId }: { initialId?: number } = {}) {
               </>
             }
           >
-            <PrintHeader title={`مستخلص مبدئي — ${c.name}`} subtitle={dateLabel(new Date().toLocaleDateString("en-CA"))} />
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] border-b border-line">
+            {tab !== "sheet" && <PrintHeader title={`مستخلص مبدئي — ${c.name}`} subtitle={dateLabel(new Date().toLocaleDateString("en-CA"))} />}
+            <div className={`grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] border-b border-line ${tab === "sheet" ? "no-print" : ""}`}>
               <Fact label="قيمة الشغل">{pounds(s.totals.basePt)}</Fact>
               {s.totals.whtPt !== 0 && (
                 <Fact label="خصم ٣٪ (الشركة دفعته للضرايب)" tone="text-out">

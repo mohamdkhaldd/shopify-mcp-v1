@@ -1,16 +1,22 @@
+import { fitPrintToOnePage } from "../utils/printFit";
 // طباعة + PDF جنب بعض في كل شيت (زي التأجير). اسم ملف الـ PDF من عنوان
 // الصفحة (أو اللي يتبعت) + الشهر لو فيه.
 export default function PrintButton({ pdfName }: { pdfName?: string } = {}) {
   async function handlePrint() {
-    if (window.api) {
-      try {
-        await window.api.invoke("print:preview");
-        return;
-      } catch {
-        // fall through to browser printing as a fallback
+    const done = fitPrintToOnePage();
+    try {
+      if (window.api) {
+        try {
+          await window.api.invoke("print:preview");
+          return;
+        } catch {
+          // fall through to browser printing as a fallback
+        }
       }
+      window.print();
+    } finally {
+      done();
     }
-    window.print();
   }
 
   async function handlePdf() {
@@ -18,15 +24,20 @@ export default function PrintButton({ pdfName }: { pdfName?: string } = {}) {
     const title = (pdfName ?? head?.dataset.pdfTitle ?? document.querySelector("main h1")?.textContent ?? "إدارة المعدات").trim();
     const sub = head?.dataset.pdfSub?.trim();
     const name = `${title}${sub && !title.includes(sub) ? ` - ${sub}` : ""}`.replace(/[\\/:*?"<>|]/g, "-").slice(0, 80);
-    if (window.api) {
-      try {
-        await window.api.invoke("print:savePdf", { name });
-        return;
-      } catch {
-        // fall through
+    const done = fitPrintToOnePage();
+    try {
+      if (window.api) {
+        try {
+          await window.api.invoke("print:savePdf", { name });
+          return;
+        } catch {
+          // fall through
+        }
       }
+      window.print();
+    } finally {
+      done();
     }
-    window.print();
   }
 
   const cls =
