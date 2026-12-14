@@ -154,22 +154,24 @@ function FullFile({ s, initialMonth }: { s: Selected; initialMonth?: string }) {
             </Select>
           </Labeled>
         )}
-        <PrintButtons pdfName={`ملف ${s.supplier.name}${month ? ` ${monthLabel(month)}` : ""}`} singlePage={false} />
+        <PrintButtons pdfName={`ملف ${s.supplier.name}${month ? ` ${monthLabel(month)}` : ""}`} />
         <Button onClick={() => appApi.whatsapp(s.supplier.phone, supplierSummaryText(s, month, sheets))}>واتساب{s.supplier.phone ? "" : " (اختار الرقم)"}</Button>
         <span className="text-xs text-muted self-center">كل حاجة تخص صاحب المعدة في ملف واحد — من غير أي حاجة عن الشركة أو ربحنا. اعمل PDF وابعته على الواتساب.</span>
       </div>
       {error && <ErrorBox message={error} />}
+      <div data-print-page>
       <Statement s={s} />
       <div className="px-4 pt-4 pb-2 font-display font-bold text-[15px]">الفلوس اللي اتصرفت له</div>
       <SimpleMoney rows={payments} empty="لسه متصرفلوش فلوس." />
       <div className="px-4 pt-4 pb-2 font-display font-bold text-[15px]">حاجات دفعناها عنه (بتتخصم من حسابه)</div>
       <SimpleMoney rows={deductions} empty="مفيش خصومات." />
+      <PrintSignoff others={["توقيع صاحب المعدة"]} />
+      </div>
       {sheets.map((sh, i) => (
         <div key={i} style={{ breakBefore: "page" }}>
           <PartySheetView sheet={sh} partyLabel="صاحب المعدة" signLabel="توقيع صاحب المعدة" />
         </div>
       ))}
-      <PrintSignoff others={["توقيع صاحب المعدة"]} />
     </div>
   );
 }
@@ -441,7 +443,7 @@ export default function Suppliers({ initialId, initialTab, initialMonth }: { ini
             title={s.supplier.name}
             actions={
               <>
-                <PrintButtons pdfName={`تصفية ${s.supplier.name}`} singlePage={false} />
+                <PrintButtons pdfName={`تصفية ${s.supplier.name}`} />
                 <Button onClick={exportStatement}>Excel</Button>
                 <Button onClick={() => setForm("editSupplier")}>تعديل</Button>
                 <Button danger title="حذف صاحب المعدة" onClick={() => setDeleting({ entity: "suppliers", id: s.supplier.id })}>

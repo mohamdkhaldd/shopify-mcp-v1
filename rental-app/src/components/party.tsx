@@ -116,7 +116,7 @@ export function PartySheetTab({ contracts, side, partyName }: { contracts: { id:
             ))}
           </Select>
         </Labeled>
-        <PrintButtons pdfName={`سركي ${partyName} ${month ? monthLabel(month) : ""}`} singlePage={false} />
+        <PrintButtons pdfName={`سركي ${partyName} ${month ? monthLabel(month) : ""}`} />
         <span className="text-xs text-muted self-center">ده اللي بيتطبع ويتسلّم — فيه أسعار {who} بس، من غير الطرف التاني ولا سعره.</span>
       </div>
       {error && <ErrorBox message={error} />}

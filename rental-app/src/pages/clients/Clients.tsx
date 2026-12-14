@@ -340,7 +340,7 @@ export default function Clients({ initialId }: { initialId?: number } = {}) {
               <>
                 <TaxSwitch label="عليه ١٤٪ قيمة مضافة" checked={!!c.vat_applies} onChange={(x) => setTaxes(x, !!c.tax5_applies)} />
                 <TaxSwitch label="بيخصم ٣٪ استقطاع" checked={!!c.tax5_applies} onChange={(x) => setTaxes(!!c.vat_applies, x)} />
-                <PrintButtons pdfName={`مستخلص ${c.name}`} singlePage={false} />
+                <PrintButtons pdfName={`مستخلص ${c.name}`} />
                 <Button onClick={exportStatement}>Excel</Button>
                 <Button onClick={() => setForm("edit")}>تعديل</Button>
                 <Button danger title="حذف العميل" onClick={() => setDeleting({ entity: "clients", id: c.id })}>

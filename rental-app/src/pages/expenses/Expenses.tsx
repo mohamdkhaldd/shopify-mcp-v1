@@ -43,7 +43,7 @@ export default function Expenses() {
             </option>
           ))}
         </Select>
-        <PrintButtons pdfName={`الهالك ${monthLabel(v.month)}`} singlePage={false} />
+        <PrintButtons pdfName={`الهالك ${monthLabel(v.month)}`} />
       </PageHeader>
       {error && <ErrorBox message={error} />}
 

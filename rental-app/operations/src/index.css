@@ -403,3 +403,9 @@ tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="backgroun
   /* العناوين الصغيرة فوق الأرقام */
   .dark .kpi-label { letter-spacing: 0.06em; }
 }
+
+/* أي رقم سالب = غلطة، أحمر (بيتعلّم تلقائيًا من utils/negativeRed.ts) */
+.neg-red {
+  color: #dc2626 !important;
+  font-weight: 700;
+}

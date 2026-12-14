@@ -4,6 +4,7 @@ import App from "./App";
 import { ThemeProvider } from "./theme";
 import { BrandProvider } from "./brand";
 import "./index.css";
+import { installNegativeRed } from "./utils/negativeRed";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
@@ -24,3 +25,5 @@ if (typeof document !== "undefined") {
   new MutationObserver(() => allowDecimals(document)).observe(document.documentElement, { childList: true, subtree: true });
 }
 
+
+installNegativeRed();

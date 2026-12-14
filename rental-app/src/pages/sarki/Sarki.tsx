@@ -181,7 +181,7 @@ function ContractPanel({ v, onDelete, onDone, onError, reload }: { v: OpenSarki;
               </Button>
             </>
           )}
-          <PrintButtons pdfName={`سركي ${c.code} ${monthLabel(v.month)}`} singlePage={false} />
+          <PrintButtons pdfName={`سركي ${c.code} ${monthLabel(v.month)}`} />
           <Button danger onClick={() => onDelete({ entity: "contracts", id: c.id })} title="حذف العقد">
             <Icon name="trash" className="w-4 h-4" />
           </Button>

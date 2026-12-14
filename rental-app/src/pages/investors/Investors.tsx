@@ -232,7 +232,7 @@ export default function Investors() {
       <PrintHeader title="المستثمرين" subtitle={dateLabel(new Date().toLocaleDateString("en-CA"))} />
       <PageHeader title="المستثمرين" subtitle="رأس المال والأرباح — الأرباح بتتصرف كل ٣ شهور">
         <Button onClick={() => setForm("new")}>+ مستثمر</Button>
-        <PrintButtons pdfName="المستثمرين" singlePage={false} />
+        <PrintButtons pdfName="المستثمرين" />
         <Button onClick={exportExcel}>Excel</Button>
       </PageHeader>
       {notice && <div className="no-print rounded-card border border-in bg-in-soft px-4 py-2.5 font-semibold">{notice}</div>}

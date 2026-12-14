@@ -257,7 +257,7 @@ export default function Treasury() {
     <div className="grid gap-5">
       <PrintHeader title="حركة الخزنة" subtitle={filters.from || filters.to ? `${filters.from ? dateLabel(filters.from) : ""} — ${filters.to ? dateLabel(filters.to) : ""}` : undefined} />
       <PageHeader title="الخزنة" subtitle="كل جنيه داخل أو خارج — متقسمة على حساباتها">
-        <PrintButtons pdfName="حركة الخزنة" singlePage={false} />
+        <PrintButtons pdfName="حركة الخزنة" />
         <Button onClick={exportExcel}>Excel</Button>
       </PageHeader>
       {error && <ErrorBox message={error} />}

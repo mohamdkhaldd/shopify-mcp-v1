@@ -92,7 +92,10 @@ function fitPrintToOnePage() {
   };
   const widthMatters = measure(3).w <= A4_PRINTABLE_PX.width + 2;
   const fits = (fontPx: number) => {
-    const { h, w } = measure(fontPx);
+    const { h: whole, w } = measure(fontPx);
+    // كل قسم معلّم data-print-page ورقة لوحده؛ غير كده الصفحة كلها ورقة واحدة
+    const parts = Array.from(doc.querySelectorAll<HTMLElement>("[data-print-page]"));
+    const h = parts.length ? Math.max(...parts.map((el) => el.getBoundingClientRect().height)) : whole;
     return h <= A4_PRINTABLE_PX.height * 0.88 && (!widthMatters || w <= A4_PRINTABLE_PX.width + 2);
   };
   let font = BASE_PRINT_FONT_PX;

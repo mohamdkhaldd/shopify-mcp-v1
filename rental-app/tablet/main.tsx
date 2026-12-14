@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { Capacitor } from "@capacitor/core";
 import { startBackend } from "./backend";
+import { installNegativeRed } from "../src/utils/negativeRed";
 
 // MK-Tech on the tablet / web: the same screens as the laptop — التأجير
 // (src/) or التشغيل (operations/src/), or the activation / chooser page —
@@ -60,3 +61,5 @@ if (typeof document !== "undefined") {
   new MutationObserver(() => allowDecimals(document)).observe(document.documentElement, { childList: true, subtree: true });
 }
 
+
+installNegativeRed();

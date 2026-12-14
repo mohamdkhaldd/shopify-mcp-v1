@@ -5,6 +5,7 @@ import { daysInMonth, weekdayLabel } from "../../utils/months";
 import { formatEGP } from "../../utils/format";
 import { useUndo } from "../../context/UndoContext";
 import { person } from "../../person";
+import { netWork } from "../../utils/workNet";
 
 interface Person {
   id: number;
@@ -621,7 +622,15 @@ export default function DailyLogTable({
         partialGroups.get(actual)!.push(date.slice(-2));
       }
     }
-    return { fullDays, partialGroups };
+    const net = netWork(
+      dates.flatMap((date) => {
+        const row = rows[date];
+        if (!row?.id || row.is_day_off) return [];
+        const base = Number(row.base_hours) || 0;
+        return [{ base, actual: row.actual_hours.trim() === "" ? base : Number(row.actual_hours) || 0 }];
+      })
+    );
+    return { fullDays, partialGroups, net };
   }, [rows, dates]);
 
   if (loading) {
@@ -1121,6 +1130,23 @@ export default function DailyLogTable({
                     {days.length} {days.length === 1 ? "يوم اشتغل" : "أيام اشتغلوا"} {hours} {hours === 1 ? "ساعة" : "ساعات"} بس (يوم {days.join("، ")})
                   </div>
                 ))}
+            </div>
+          )}
+          {workDaysSummary.net && (workDaysSummary.net.deficit > 0 || workDaysSummary.net.overtime > 0) && (
+            <div className="mt-2 pt-2 border-t border-slate-200 text-slate-600">
+              <div>
+                ساعات الخصم <span className="font-semibold">{workDaysSummary.net.deficit}</span> س − الأوفر تايم{" "}
+                <span className="font-semibold">{workDaysSummary.net.overtime}</span> س
+                {workDaysSummary.net.net < 0 ? (
+                  <span className="font-bold text-red-600"> = ناقص {Math.abs(workDaysSummary.net.net)} س</span>
+                ) : (
+                  <span> = زيادة {workDaysSummary.net.net} س</span>
+                )}
+              </div>
+              <div className={`font-semibold ${workDaysSummary.net.net < 0 ? "text-red-600" : "text-primary-dark"}`}>
+                الصافي بعد ما الخصم يتشال من الأوفر: {workDaysSummary.net.fullDays} يوم كامل
+                {workDaysSummary.net.extraHours > 0 ? ` + ${workDaysSummary.net.extraHours} ساعة` : ""}
+              </div>
             </div>
           )}
         </div>

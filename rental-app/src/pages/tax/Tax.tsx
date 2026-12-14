@@ -210,7 +210,7 @@ export default function Tax() {
         <Button primary onClick={() => setTab("paid")}>
           + دفع للضرايب
         </Button>
-        <PrintButtons pdfName="الملف الضريبي" singlePage={false} />
+        <PrintButtons pdfName="الملف الضريبي" />
         <Button onClick={exportExcel}>Excel</Button>
       </PageHeader>
       <ModeBar mode={mode} setMode={setMode} />

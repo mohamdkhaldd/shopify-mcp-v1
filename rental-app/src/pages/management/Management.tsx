@@ -423,7 +423,7 @@ export default function Management() {
             </option>
           ))}
         </Select>
-        <PrintButtons pdfName={`الإدارة ${monthLabel(v.month)}`} singlePage={false} />
+        <PrintButtons pdfName={`الإدارة ${monthLabel(v.month)}`} />
         <Button onClick={exportExcel}>Excel</Button>
       </PageHeader>
       {notice && <div className="no-print rounded-card border border-in bg-in-soft px-4 py-2.5 font-semibold">{notice}</div>}

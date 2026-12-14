@@ -185,3 +185,16 @@ body {
   touch-action: manipulation;
   overflow-x: clip;
 }
+
+/* أي رقم سالب = غلطة، أحمر (بيتعلّم تلقائيًا من utils/negativeRed.ts) */
+.neg-red {
+  color: #dc2626 !important;
+  font-weight: 700;
+}
+
+/* كل قسم معلّم data-print-page (سركي، صفحة التصفية...) في ورقة A4 لوحده */
+@media print {
+  [data-print-page] + [data-print-page] {
+    break-before: page;
+  }
+}

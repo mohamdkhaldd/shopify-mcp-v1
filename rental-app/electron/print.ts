@@ -11,17 +11,28 @@ function countPdfPages(buffer: Buffer) {
   return (buffer.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g) ?? []).length;
 }
 
-/** Short sheets shrink to one A4 page (old behaviour); long statements may run onto more pages. */
+/** عدد الصفحات المطلوبة: كل قسم معلّم data-print-page (سركي، تصفية...) صفحة A4 لوحده، وأي حاجة تانية ورقة واحدة. */
+async function wantedPages(wc: WebContents) {
+  try {
+    const n = Number(await wc.executeJavaScript(`document.querySelectorAll("[data-print-page]").length`));
+    return Math.max(1, n || 1);
+  } catch {
+    return 1;
+  }
+}
+
+/** كل طباعة بتتصغّر لحد ما تبقى ورقة A4 واحدة (أو ورقة لكل قسم معلّم data-print-page). */
 async function renderPdf(wc: WebContents, singlePage: boolean) {
   // الهوامش الافتراضية بتاعة Chromium (حوالي ١ سم)
   const options = { printBackground: true, pageSize: "A4" as const };
   let scale = 1;
   let pdf = await wc.printToPDF({ ...options, scale });
   if (!singlePage) return pdf;
-  for (let attempt = 0; attempt < 8; attempt++) {
+  const target = await wantedPages(wc);
+  for (let attempt = 0; attempt < 12; attempt++) {
     const pages = countPdfPages(pdf);
-    if (pages <= 1 || scale <= 0.2) break;
-    scale = Math.max(0.2, Math.min(scale * 0.92, scale / Math.sqrt(pages) - 0.02));
+    if (pages <= target || scale <= 0.2) break;
+    scale = Math.max(0.2, Math.min(scale * 0.95, scale * Math.sqrt(target / pages) - 0.02));
     pdf = await wc.printToPDF({ ...options, scale: Number(scale.toFixed(2)) });
   }
   return pdf;
@@ -52,7 +63,7 @@ export async function printPreview(source: BrowserWindow, iconPath: string, sing
 export async function savePdf(source: BrowserWindow, file: string, pages = false) {
   const pdf = pages
     ? await source.webContents.printToPDF({ printBackground: true, pageSize: "A4", preferCSSPageSize: true })
-    : await renderPdf(source.webContents, false);
+    : await renderPdf(source.webContents, true);
   fs.writeFileSync(file, pdf);
   return file;
 }

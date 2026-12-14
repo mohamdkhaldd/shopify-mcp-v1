@@ -14,7 +14,7 @@ export default function PartySheetView({ sheet, partyLabel, signLabel }: { sheet
   const days = sheet.days.filter((d) => d.entered);
   const brand = useBrand();
   return (
-    <div className="m-3 border border-line rounded-md bg-surface print:m-0 print:border-0">
+    <div data-print-page className="m-3 border border-line rounded-md bg-surface print:m-0 print:border-0">
       <div className="flex items-center gap-3 px-4 py-3.5 border-b-2 border-fg">
         <BrandLogo className="w-11 h-11" />
         <div>
