@@ -91,6 +91,7 @@ jobs:
       # the same release for copies installed before MK-Tech (they read the old repo)
       - uses: softprops/action-gh-release@v2
         if: env.ALSO_LEGACY == 'true'
+        continue-on-error: true
         with:
           repository: mohamdkhaldd/albunyan-rental-releases
           token: ${{ secrets.RELEASES_TOKEN }}

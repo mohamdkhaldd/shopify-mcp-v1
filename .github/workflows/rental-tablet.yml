@@ -73,6 +73,7 @@ jobs:
       # and at the old address, for phones that saved it before MK-Tech
       - name: Publish the web version at the old address
         if: env.ALSO_LEGACY == 'true'
+        continue-on-error: true
         uses: peaceiris/actions-gh-pages@v4
         with:
           personal_token: ${{ secrets.RELEASES_TOKEN }}
@@ -167,6 +168,7 @@ jobs:
       # the same APK for tablets installed before MK-Tech (they read the old repo)
       - uses: softprops/action-gh-release@v2
         if: env.ALSO_LEGACY == 'true'
+        continue-on-error: true
         with:
           repository: mohamdkhaldd/albunyan-rental-releases
           token: ${{ secrets.RELEASES_TOKEN }}
@@ -176,6 +178,7 @@ jobs:
           files: rental-app/mk-tech-rental-tablet-${{ env.APP_VERSION }}.apk
       - uses: softprops/action-gh-release@v2
         if: env.ALSO_LEGACY == 'true'
+        continue-on-error: true
         with:
           repository: mohamdkhaldd/albunyan-rental-releases
           token: ${{ secrets.RELEASES_TOKEN }}
