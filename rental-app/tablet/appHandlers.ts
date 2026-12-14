@@ -86,32 +86,37 @@ function fitPrintToOnePage() {
   doc.close();
   const style = doc.createElement("style");
   doc.head.appendChild(style);
-  const measure = (fontPx: number) => {
-    style.textContent = `${allCss.join("\n")}\n${printCss.join("\n")}\nhtml { font-size: ${fontPx}px !important; }`;
-    return { h: Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight), w: Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth) };
-  };
-  const widthMatters = measure(3).w <= A4_PRINTABLE_PX.width + 2;
-  const fits = (fontPx: number) => {
-    const { h: whole, w } = measure(fontPx);
-    // كل قسم معلّم data-print-page ورقة لوحده؛ غير كده الصفحة كلها ورقة واحدة
+  // بنصغّر الصفحة كلها بنسبة واحدة (zoom) بدل الخط بس: الجدول العريض والهيدر
+  // والخانات بالبكسل كلهم بيصغروا مع بعض، فمفيش حاجة بتتقص ولا بتتداخل.
+  // الصفحة بتتفرد على عرض 733÷النسبة، فبنقيس الطول والعرض على العرض ده.
+  const measure = (zoom: number) => {
+    frame.style.width = `${A4_PRINTABLE_PX.width / zoom}px`;
+    style.textContent = `${allCss.join("\n")}\n${printCss.join("\n")}\nhtml { font-size: ${BASE_PRINT_FONT_PX}px !important; }`;
     const parts = Array.from(doc.querySelectorAll<HTMLElement>("[data-print-page]"));
+    const whole = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight);
+    // كل قسم معلّم data-print-page ورقة لوحده؛ غير كده الصفحة كلها ورقة واحدة
     const h = parts.length ? Math.max(...parts.map((el) => el.getBoundingClientRect().height)) : whole;
-    return h <= A4_PRINTABLE_PX.height * 0.88 && (!widthMatters || w <= A4_PRINTABLE_PX.width + 2);
+    const w = Math.max(doc.body.scrollWidth, doc.documentElement.scrollWidth);
+    return { h, w, limitW: A4_PRINTABLE_PX.width / zoom };
   };
-  let font = BASE_PRINT_FONT_PX;
-  if (!fits(font)) {
-    let lo = 3;
-    let hi = BASE_PRINT_FONT_PX;
-    for (let i = 0; i < 8; i++) {
+  const fits = (zoom: number) => {
+    const { h, w, limitW } = measure(zoom);
+    return h * zoom <= A4_PRINTABLE_PX.height * 0.94 && w <= limitW + 2;
+  };
+  let zoom = 1;
+  if (!fits(1)) {
+    let lo = 0.25;
+    let hi = 1;
+    for (let i = 0; i < 10; i++) {
       const mid = (lo + hi) / 2;
       if (fits(mid)) lo = mid;
       else hi = mid;
     }
-    font = lo;
+    zoom = lo;
   }
   frame.remove();
   const printFont = document.createElement("style");
-  printFont.textContent = `@media print { html { font-size: ${font.toFixed(2)}px !important; } }`;
+  printFont.textContent = `@media print { html { zoom: ${zoom.toFixed(3)}; } }`;
   document.head.appendChild(printFont);
   return () => printFont.remove();
 }
