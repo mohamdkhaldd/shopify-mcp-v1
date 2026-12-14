@@ -280,7 +280,7 @@ function driverSalaryBreakdownForEquipment(db, equipmentId, month) {
 
 // صافي ربح معدة واحدة في شهر واحد — دخل السركي + السركي سوق ناقص المصروفات
 // اليدوية ناقص مرتب السائق. مستخدمة في توزيع أرباح الشركاء بالشهر وبالسنة.
-function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
+function _equipmentMonthBaseProfit(db, equipmentId, monthKey) {
   const driverIncome = db
     .prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role = 'driver' AND date LIKE ?")
     .all(equipmentId, `${monthKey}%`)
@@ -294,6 +294,12 @@ function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
     .get(equipmentId, monthKey).total;
   const driverSalaryExpense = driverSalaryForEquipment(db, equipmentId, monthKey);
   return driverIncome + marketIncome - expense - driverSalaryExpense;
+}
+// صافي ربح المعدة للشركاء = ربح تشغيلها ناقص نصيب الشركاء المؤقتين «حسب فلوسه
+// على كل معدة» (نسبته من ربح المعدة نفسها بتتخصم منها، مش من كوميشن حسن).
+function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
+  const stakeShares = tempPartnerShares(db, equipmentId, monthKey).filter((x) => x.stake).reduce((t, x) => t + x.share, 0);
+  return equipmentMonthBaseProfit(db, equipmentId, monthKey) - stakeShares;
 }
 
 // تفصيل دخل معدة معينة مقسّم بالشيفت (سركي أساسي / وردية 2 / ...) — عرض بس،
@@ -347,14 +353,30 @@ function _tempPartnerShares(db, equipmentId, month) {
     // نسبة ثابتة / مبلغ في اليوم على معدة واحدة، أو حصص بفلوسه على كذا معدة (نسبته على كل معدة لوحدها)
     tps = db.prepare("SELECT * FROM temp_partners WHERE equipment_id = ? AND COALESCE(mode, 'pct') <> 'stake'").all(equipmentId);
     for (const t of db.prepare("SELECT t.*, s.pct AS stake_pct FROM temp_partner_stakes s JOIN temp_partners t ON t.id = s.temp_partner_id WHERE s.equipment_id = ?").all(equipmentId))
-      tps.push({ ...t, equipment_id: equipmentId, pct: t.stake_pct, mode: "pct" });
+      tps.push({ ...t, equipment_id: equipmentId, pct: t.stake_pct, mode: "stake" });
   } catch {
     return [];
   }
   if (!tps.length) return [];
-  const rows = baseCommissionRows(db, month, equipmentId);
+  const rows = tps.some((t) => t.mode !== "stake") ? baseCommissionRows(db, month, equipmentId) : [];
   return tps.map((tp) => {
     const until = tp.returned_at || tp.end_date || "9999-12-31";
+    if (tp.mode === "stake") {
+      // «حسب فلوسه»: نسبته من ربح تشغيل المعدة في الشهر (بعد المصاريف ومرتب السواق)،
+      // وبتتخصم من المعدة. لو الشراكة مغطية جزء من الشهر بس، النسبة على الأيام دي.
+      const [y, mo] = month.split("-").map(Number);
+      const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+      const first = `${month}-01`;
+      const last = `${month}-${String(dim).padStart(2, "0")}`;
+      const from = tp.start_date > first ? tp.start_date : first;
+      const to = until < last ? until : last;
+      const covered = from > to ? 0 : Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) + 1;
+      if (covered <= 0) return { tp, stake: true, days: 0, base: 0, share: 0, pct: tp.pct };
+      const monthProfit = equipmentMonthBaseProfit(db, equipmentId, month);
+      const base = (monthProfit * covered) / dim;
+      const days = db.prepare("SELECT COUNT(DISTINCT date) AS n FROM daily_logs WHERE equipment_id = ? AND date BETWEEN ? AND ?").get(equipmentId, from, to).n;
+      return { tp, stake: true, days, base, share: (Math.max(0, base) * tp.pct) / 100, pct: tp.pct };
+    }
     const work = new Map(); // يوم فيه شغل -> كوميشن اليوم
     let base = 0;
     for (const r of rows) {
@@ -374,6 +396,7 @@ function _tempPartnerShares(db, equipmentId, month) {
 const tempPartnerShares = cached("tps", _tempPartnerShares);
 const contractorMonthBreakdown = cached("cmb", _contractorMonthBreakdown);
 const driverSalaryForEquipment = cached("dse", _driverSalaryForEquipment);
+const equipmentMonthBaseProfit = cached("embp", _equipmentMonthBaseProfit);
 const equipmentMonthNetProfit = cached("emp", _equipmentMonthNetProfit);
 
-module.exports = { clearCalcCache, cached, tempPartnerShares, baseCommissionRows, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentShiftIncomeBreakdown };
+module.exports = { clearCalcCache, cached, tempPartnerShares, baseCommissionRows, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentMonthBaseProfit, equipmentShiftIncomeBreakdown };

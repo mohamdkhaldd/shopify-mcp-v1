@@ -187,12 +187,10 @@ module.exports = function makeShared(db) {
     const base = computeBaseCommissionRows(month);
     let tps = [];
     try {
-      // كل شريك مؤقت × كل معدة ليه فيها نصيب
+      // نسبة/مبلغ يومي من كوميشن حسن (اللي «حسب فلوسه» بيتخصم من ربح المعدة نفسها مش من هنا)
       tps = db
         .prepare(
-          `SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, t.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id WHERE COALESCE(t.mode, 'pct') <> 'stake'
-           UNION ALL
-           SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, s.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partner_stakes s JOIN temp_partners t ON t.id = s.temp_partner_id JOIN equipment e ON e.id = s.equipment_id`
+          `SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, t.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id WHERE COALESCE(t.mode, 'pct') <> 'stake'`
         )
         .all();
     } catch {

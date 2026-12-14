@@ -854,7 +854,7 @@ export interface TempPartner {
   method_in: string | null;
   returned_at: string | null;
   note: string | null;
-  rows: { month: string; days: number; base: number; share: number; paid: number; remaining: number }[];
+  rows: { month: string; days: number; base: number; share: number; paid: number; remaining: number; perEquipment?: { equipment_id: number; equipment_name: string; pct: number; base: number; share: number }[] }[];
   payments: { id: number; date: string; amount: number; method: string | null; for_month: string | null }[];
   shareTotal: number;
   paidTotal: number;

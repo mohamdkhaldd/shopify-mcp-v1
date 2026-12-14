@@ -490,7 +490,7 @@ describe("التشغيل: شراكة مؤقتة على كذا معدة، جدو�
     call("dailyLogs:upsert", { equipment_id: eq, date: d, role: "contractor", shift_label: "", person_name: "النور", actual_hours: 8, base_hours: 8, day_rate: 1000 });
   };
 
-  it("٣٠٠ ألف على معدتين: نسبته من سعر السوق على كل معدة وبتتخصم من كوميشن حسن", () => {
+  it("٣٠٠ ألف على معدتين: نسبته من سعر السوق على كل معدة وبياخدها من ربح تشغيل المعدة وبتتخصم منها", () => {
     const { db, call, shared } = withHassan();
     db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر'), (2, 'بوكلين')").run();
     for (const d of ["2026-12-02", "2026-12-03"]) {
@@ -509,10 +509,13 @@ describe("التشغيل: شراكة مؤقتة على كذا معدة، جدو�
     const t = call("tempPartners:list", {})[0];
     expect(t.principal).toBe(300000);
     expect(t.stakes.map((s: { pct: number }) => s.pct)).toEqual([10, 25]);
-    // 10% × 200 + 25% × 200 = 70، من كوميشن حسن، وأرباح المعدة زي ما هي
-    expect(t.rows.find((r: { month: string }) => r.month === "2026-12")).toMatchObject({ share: 70 });
-    expect(shared.computeCommissionRows("2026-12").total).toBeCloseTo(before - 70, 5);
-    expect(call("equipment:summary", { equipment_id: 1, month: "2026-12" }).netProfit).toBe(1800);
+    // ربح تشغيل كل معدة 1800: 10% × 1800 + 25% × 1800 = 630، بتتخصم من ربح المعدة مش من كوميشن حسن
+    const row = t.rows.find((r: { month: string }) => r.month === "2026-12");
+    expect(row).toMatchObject({ share: 630 });
+    expect(row.perEquipment.map((q: { pct: number; share: number }) => [q.pct, q.share])).toEqual([[10, 180], [25, 450]]);
+    expect(shared.computeCommissionRows("2026-12").total).toBe(before);
+    expect(call("equipment:summary", { equipment_id: 1, month: "2026-12" }).netProfit).toBe(1620);
+    expect(call("equipment:summary", { equipment_id: 2, month: "2026-12" }).netProfit).toBe(1350);
     expect(() => call("tempPartners:save", { name: "س", mode: "stake", start_date: "2026-12-01", stakes: [{ equipment_id: 1, amount: 2000000, market_price: 1000000 }] })).toThrow(/أكبر من سعر المعدة/);
   });
 

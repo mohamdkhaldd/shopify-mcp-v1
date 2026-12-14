@@ -32,14 +32,19 @@ module.exports = function register(db, ipcMain) {
       let days = 0;
       let base = 0;
       let share = 0;
+      const perEquipment = [];
       for (const id of eqIds) {
         const x = tempPartnerShares(db, id, m).find((s) => s.tp.id === tp.id);
         if (!x) continue;
         days = Math.max(days, x.days);
         base += x.base;
         share += x.share;
+        if (tp.mode === "stake") {
+          const st = stakes.find((q) => q.equipment_id === id);
+          perEquipment.push({ equipment_id: id, equipment_name: st?.equipment_name ?? "", pct: st?.pct ?? 0, base: x.base, share: x.share });
+        }
       }
-      return { month: m, days, base, share, paid: 0, remaining: 0 };
+      return { month: m, days, base, share, perEquipment, paid: 0, remaining: 0 };
     });
     // الدفعات: اللي «عن شهر» بتروح له، والباقي بيسدد الأقدم
     let free = 0;
