@@ -210,20 +210,27 @@ export function InstallmentsTable({ month }: { month: string }) {
                   if (!c) return <td key={i.id} className={`${td} text-slate-300`}>—</td>;
                   return (
                     <td key={i.id} className={`${td} ${c.paid ? green : ""}`}>
-                      <div className="font-bold">{n(c.due)}</div>
-                      {c.paid ? (
+                      <div className="flex items-center justify-center gap-1.5">
+                        <span className="font-bold">{n(c.due)}</span>
+                        {!c.paid && (
+                          <button
+                            onClick={() => setPaying({ inst: i, cell: c, month: r.month })}
+                            title="علّم إنه اتدفع"
+                            className="no-print w-5 h-5 rounded border border-slate-300 bg-white text-transparent hover:text-emerald-600 hover:border-emerald-500 text-[12px] leading-none font-bold"
+                          >
+                            ✓
+                          </button>
+                        )}
+                      </div>
+                      {c.paid && (
                         <div className="text-[11px] font-bold">
-                          اتدفع ✓
+                          تم الدفع
                           {c.paymentId && (
                             <button onClick={() => undo(c.paymentId!)} className="no-print ms-1 font-normal underline text-emerald-700">
                               تراجع
                             </button>
                           )}
                         </div>
-                      ) : (
-                        <button onClick={() => setPaying({ inst: i, cell: c, month: r.month })} className="no-print mt-1 rounded-md bg-primary text-white px-2.5 py-0.5 text-[11px] font-bold">
-                          ادفع
-                        </button>
                       )}
                     </td>
                   );
@@ -231,7 +238,7 @@ export function InstallmentsTable({ month }: { month: string }) {
                 <td className={`${td} font-extrabold ${r.allPaid ? green : "bg-slate-50"}`}>
                   <div>{n(r.due)}</div>
                   {r.allPaid ? (
-                    <div className="text-[11px]">اتدفع كله ✓</div>
+                    <div className="text-[11px]">تم الدفع</div>
                   ) : r.paidAmount > 0 ? (
                     <div className="text-[11px] font-semibold text-amber-700">اتدفع {n(r.paidAmount)}</div>
                   ) : null}
