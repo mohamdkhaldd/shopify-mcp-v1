@@ -10,6 +10,7 @@ import { formatEGP } from "../utils/format";
 import { currentMonthKey, monthLabel } from "../utils/months";
 import { PAYMENT_METHODS } from "../utils/paymentMethods";
 import { useUndo } from "../context/UndoContext";
+import { person } from "../person";
 
 export const OBLIGATION_KINDS: { value: string; label: string }[] = [
   { value: "salaries", label: "مرتبات" },
@@ -140,7 +141,7 @@ export default function Obligations() {
             const days = daysUntil(d.date);
             const allDone = d.items.every((x) => x.done);
             return (
-              <section key={d.date} className="bg-white rounded-card shadow-card overflow-hidden">
+              <section key={`${d.date}-${d.title}`} className="bg-white rounded-card shadow-card overflow-hidden">
                 <header className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-slate-50 border-b border-slate-100">
                   <div className="flex items-center gap-3">
                     <div className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center leading-none ${allDone ? "bg-slate-200 text-slate-600" : "bg-primary text-white"}`}>
@@ -165,54 +166,67 @@ export default function Obligations() {
                     {d.receive > 0 && <span className="text-primary-dark">باقي نستلم {formatEGP(d.receive)}</span>}
                   </div>
                 </header>
-                <ul className="divide-y divide-slate-100">
-                  {d.items.map((x) => {
-                    const recv = x.direction === "receive";
-                    const partial = !x.done && x.paid > 0.005;
-                    return (
-                      <li key={`${x.group}-${x.ref}`} className="flex flex-wrap items-center gap-3 px-5 py-3 hover:bg-slate-50/60">
-                        <button onClick={() => setViewing(x)} className="flex-1 min-w-[180px] text-start">
-                          <div className="font-bold text-slate-800">
-                            {x.label}
-                            {x.party && <span className="text-slate-500 font-semibold"> — {x.party}</span>}
-                            {x.covers && <span className="ms-2 text-xs font-semibold text-slate-500">{prettyMonths(x.covers)}</span>}
-                          </div>
-                          <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
-                            <span>المطلوب {formatEGP(x.amount)}</span>
-                            {x.paid > 0.005 && <span>· {recv ? "اتستلم" : "اتدفع"} {formatEGP(x.paid)}</span>}
-                            {x.done ? (
-                              <span className="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 font-bold">{recv ? "اتستلم كله" : "اتدفع كله"} ✓</span>
-                            ) : partial ? (
-                              <span className="rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 font-bold">جزء</span>
-                            ) : null}
-                            {x.late && <span className="rounded-full bg-rose-50 text-rose-600 px-2 py-0.5 font-bold">متأخر</span>}
-                            <span className="no-print text-primary">· دوس للتفاصيل</span>
-                          </div>
-                        </button>
-                        <div className={`text-lg font-extrabold ${x.done ? "text-slate-300" : recv ? "text-primary-dark" : "text-slate-900"}`}>{formatEGP(x.remaining)}</div>
-                        {!x.done && x.canPay !== false && (
-                          <button onClick={() => setPaying(x)} className="no-print rounded-lg px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-dark">
-                            {recv ? "استلمت" : "ادفع"}
-                          </button>
-                        )}
-                        {!x.done && x.canPay === false && x.cantPayWhy && <span className="no-print text-[11px] text-slate-400 max-w-[160px]">{x.cantPayWhy}</span>}
-                        {x.group === "manual" && (
-                          <button
-                            title="امسح"
-                            onClick={async () => {
-                              if (!(await ask(`تمسح «${x.label}»؟`))) return;
-                              await obligationsApi.remove(x.ref);
-                              refresh();
-                            }}
-                            className="no-print text-xs font-bold text-rose-500 px-1"
-                          >
-                            <Icon name="trash" className="w-4 h-4" />
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-slate-400 border-b border-slate-100">
+                        <th className="text-start font-semibold px-5 py-2">الاسم</th>
+                        <th className="text-start font-semibold px-2 py-2">له</th>
+                        <th className="text-start font-semibold px-2 py-2">{d.items.every((x) => x.direction === "receive") ? "اتستلم" : "أخد"}</th>
+                        <th className="text-start font-semibold px-2 py-2">الباقي</th>
+                        <th className="no-print"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {d.items.map((x) => {
+                        const recv = x.direction === "receive";
+                        return (
+                          <tr key={`${x.group}-${x.ref}`} className="hover:bg-slate-50/60">
+                            <td className="px-5 py-2.5">
+                              <button onClick={() => setViewing(x)} className="text-start">
+                                <div className="font-bold text-slate-800">
+                                  {x.group === "management" ? person() : x.label}
+                                  {x.group === "management" && <span className="text-slate-500 font-semibold"> — الإدارة</span>}
+                                  {x.party && <span className="text-slate-500 font-semibold"> — {x.party}</span>}
+                                </div>
+                                <div className="text-xs text-slate-500">
+                                  {x.covers && prettyMonths(x.covers)}
+                                  {x.late && <span className="ms-2 rounded-full bg-rose-50 text-rose-600 px-2 py-0.5 font-bold">متأخر</span>}
+                                  <span className="no-print text-primary"> · التفاصيل</span>
+                                </div>
+                              </button>
+                            </td>
+                            <td className="px-2 py-2.5 font-semibold whitespace-nowrap">{formatEGP(x.amount)}</td>
+                            <td className="px-2 py-2.5 text-emerald-700 font-semibold whitespace-nowrap">{formatEGP(x.paid)}</td>
+                            <td className={`px-2 py-2.5 text-base font-extrabold whitespace-nowrap ${x.done ? "text-slate-300" : recv ? "text-primary-dark" : "text-slate-900"}`}>{formatEGP(x.remaining)}</td>
+                            <td className="no-print px-5 py-2.5 text-end whitespace-nowrap">
+                              {x.done && <span className="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-bold">خلص ✓</span>}
+                              {!x.done && x.canPay !== false && (
+                                <button onClick={() => setPaying(x)} className="rounded-lg px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-dark">
+                                  {recv ? "استلمت" : "ادفع"}
+                                </button>
+                              )}
+                              {!x.done && x.canPay === false && x.cantPayWhy && <span className="text-[11px] text-slate-400">{x.cantPayWhy}</span>}
+                              {x.group === "manual" && (
+                                <button
+                                  title="امسح"
+                                  onClick={async () => {
+                                    if (!(await ask(`تمسح «${x.label}»؟`))) return;
+                                    await obligationsApi.remove(x.ref);
+                                    refresh();
+                                  }}
+                                  className="text-xs font-bold text-rose-500 px-1"
+                                >
+                                  <Icon name="trash" className="w-4 h-4" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             );
           })}

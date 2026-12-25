@@ -93,7 +93,7 @@ function LoansSection({ data, onChanged, onRepay }: { data: GoldSummary; onChang
         grams: Number(grams),
         price: currency === "EGP" ? 1 : Number(price),
         karat: currency ? undefined : karat,
-        currency: currency || null,
+        currency: currency || undefined,
         note,
         method: currency && inBox ? "hassan" : method || null,
         ...(Number(planCount) > 0 ? { plan_count: Number(planCount), plan_start: planStart || nextMonth(date) } : {}),

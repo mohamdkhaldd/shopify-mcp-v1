@@ -1,5 +1,6 @@
 const { contractorMonthBreakdown, contractorTaxFactor, computeDayValue, equipmentMonthNetProfit } = require("../calc");
 const { installmentState, salaryMonthFor, nextMonthSameDay, addMonths } = require("../extras");
+const { managementReimbursements } = require("../mgmtDues");
 
 // الالتزامات والمستحقات: شيت شهري بالأيام. كل يوم تحته اللي عليك تدفعه أو
 // تستلمه، وجنب كل واحد «ادفع» / «استلمت». المرتبات والشركاء والمقاولين
@@ -12,6 +13,11 @@ const GROUPS = {
   suppliers: { label: "الموردين", direction: "pay", day: 15 },
 };
 
+// عنوان كل جدول: «يوم ٥ - السواقين»
+const SECTION = { installments: "الأقساط", drivers: "السواقين", partners: "الشركاء", contractors: "المقاولين (لينا)", suppliers: "الموردين", manual: "التزامات" };
+const SECTION_ORDER = Object.keys(SECTION);
+const sectionOf = (group) => (group === "management" ? "partners" : group);
+
 const pad = (n) => String(n).padStart(2, "0");
 const lastDay = (month) => new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate();
 const today = () => {
@@ -20,7 +26,7 @@ const today = () => {
 };
 
 module.exports = function register(db, ipcMain, shared) {
-  const { payrollSummary } = shared;
+  const { payrollSummary, computeCommissionRows } = shared;
 
   const dayFor = (group) => {
     const v = db.prepare("SELECT value FROM app_settings WHERE key = ?").get(`dues_day_${group}`)?.value;
@@ -94,6 +100,35 @@ module.exports = function register(db, ipcMain, shared) {
       return { key: k, amount: list.reduce((s, x) => s + x.amount, 0), list };
     });
     return allocate(rows, db.prepare("SELECT * FROM supplier_payments WHERE supplier_id = ? ORDER BY date, id").all(sup.id));
+  }
+
+  // الإدارة زي الشريك: كل شهر ليها الكوميشن (بعد الجزاءات) + اللي دفعته من جيبها
+  // (سكن، مكنيكي، عربيات)، واللي خدته = التحويلات لخزنتها + مصاريفها من خزنة الشركة.
+  function managementMonth(forMonth) {
+    const setting = (k) => db.prepare("SELECT value FROM app_settings WHERE key = ?").get(k)?.value;
+    const start = setting("hassan_start") || forMonth;
+    if (forMonth < start) return null;
+    const rows = [];
+    const opening = Number(setting("hassan_opening")) || 0;
+    if (opening > 0) rows.push({ key: "opening", amount: opening });
+    let carry = Math.min(0, opening);
+    for (let m = start; m <= forMonth; m = shiftMonth(m, 1)) {
+      const penalties = db.prepare("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_penalties WHERE date LIKE ?").get(`${m}%`).t;
+      const commission = computeCommissionRows(m).total - penalties;
+      const extra = managementReimbursements(db, m);
+      const net = commission + extra.total + carry;
+      carry = Math.min(0, net);
+      rows.push({ key: m, amount: Math.max(0, net), commission, extra });
+    }
+    const taken = db
+      .prepare(
+        `SELECT date, amount, method, note, for_month FROM hassan_transfers
+         UNION ALL SELECT date, amount, method, description, NULL FROM hassan_treasury_expenses WHERE method IS NOT NULL AND method <> 'hassan' AND date >= @from
+         UNION ALL SELECT date, rent + electricity + gas + water + other, method, unit, NULL FROM hassan_rentals WHERE method IS NOT NULL AND method <> 'hassan' AND month >= @start
+         ORDER BY 1`
+      )
+      .all({ from: `${start}-01`, start });
+    return allocate(rows, taken).get(forMonth) ?? null;
   }
 
   const money = (n) => Math.round(n * 100) / 100;
@@ -209,6 +244,33 @@ module.exports = function register(db, ipcMain, shared) {
       }
     }
 
+    // الإدارة: في نفس يوم الشركاء
+    {
+      const due = dateIn(month, dayFor("partners"));
+      const forMonth = salaryMonthFor(due);
+      const r = managementMonth(forMonth);
+      if (r && (r.amount > 0.005 || r.paid > 0.005)) {
+        const parts = [{ label: "الكوميشن", amount: r.commission }, ...r.extra.byCategory.map((c) => ({ label: c.category, amount: c.amount }))];
+        push({
+          group: "management",
+          ref: 0,
+          forMonth,
+          covers: `مستحق ${forMonth}`,
+          label: "الإدارة",
+          due,
+          amount: r.amount,
+          paid: r.paid,
+          remaining: r.remaining,
+          breakdown: [...parts, ...(r.paid ? [{ label: "أخدت", amount: -r.paid }] : [])],
+          details: [
+            { title: `مستحق الإدارة — ${forMonth}`, rows: parts },
+            { title: "السكن والمكنيكي والعربيات", rows: r.extra.rows.map((x) => ({ date: x.date, label: `${x.category} — ${x.equipment_name}`, amount: x.amount })) },
+            { title: "أخدت عن الشهر ده", rows: coveredRows(r.covered, "تحويل") },
+          ].filter((sec) => sec.rows.length),
+        });
+      }
+    }
+
     // المقاولين: شغل شهر واحد بس (اللي بيتحصّل في اليوم ده)
     {
       const due = dateIn(month, dayFor("contractors"));
@@ -298,21 +360,22 @@ module.exports = function register(db, ipcMain, shared) {
     }
 
     for (const x of items) {
-      x.direction = x.direction || GROUPS[x.group]?.direction || "pay";
+      x.direction = x.direction || GROUPS[sectionOf(x.group)]?.direction || "pay";
       x.done = x.remaining <= 0.005;
       x.late = !x.done && x.due.slice(0, 7) < cur;
     }
-    items.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0));
+    const order = (x) => SECTION_ORDER.indexOf(sectionOf(x.group));
+    items.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : order(a) - order(b)));
     const days = [];
     for (const x of items) {
-      let d = days.find((y) => y.date === x.due);
-      if (!d) days.push((d = { date: x.due, items: [] }));
+      const section = sectionOf(x.group);
+      let d = days.find((y) => y.date === x.due && y.section === section);
+      if (!d) days.push((d = { date: x.due, section, items: [] }));
       d.items.push(x);
     }
     const sum = (xs, dir, f) => xs.filter((x) => x.direction === dir).reduce((s, x) => s + x[f], 0);
     for (const d of days) {
-      const groups = [...new Set(d.items.map((x) => x.group))];
-      d.title = groups.map((g) => (g === "manual" ? "التزامات" : GROUPS[g].label)).join(" + ");
+      d.title = `يوم ${Number(d.date.slice(8, 10))} - ${SECTION[d.section]}`;
       d.pay = sum(d.items, "pay", "remaining");
       d.receive = sum(d.items, "receive", "remaining");
     }
@@ -374,6 +437,9 @@ module.exports = function register(db, ipcMain, shared) {
         return { src: "salary_payments", src_id: db.prepare("INSERT INTO salary_payments (employee_id, month, date, amount, payment_method, note) VALUES (?, ?, ?, ?, ?, ?)").run(ref, forMonth || d.slice(0, 7), d, value, m, n).lastInsertRowid };
       } else if (group === "partners") {
         return { src: "partner_payments", src_id: db.prepare("INSERT INTO partner_payments (partner_id, date, amount, method, note, for_month) VALUES (?, ?, ?, ?, ?, ?)").run(ref, d, value, m, n, forMonth || null).lastInsertRowid };
+      } else if (group === "management") {
+        if (m === "hassan") throw new Error("اختار الخزنة اللي الفلوس طالعة منها");
+        return { src: "hassan_transfers", src_id: db.prepare("INSERT INTO hassan_transfers (date, amount, method, note, for_month) VALUES (?, ?, ?, ?, ?)").run(d, value, m, n, forMonth || null).lastInsertRowid };
       } else if (group === "contractors") {
         return { src: "contractor_payments", src_id: db.prepare("INSERT INTO contractor_payments (contractor_id, date, amount, method, note, for_month) VALUES (?, ?, ?, ?, ?, ?)").run(ref, d, value, m, n, forMonth || null).lastInsertRowid };
       } else if (group === "suppliers") {
@@ -417,7 +483,7 @@ module.exports = function register(db, ipcMain, shared) {
   });
 
   // تراجع عن «ادفع/استلمت»: الدفعة بتتمسح، والالتزام بيرجع مفتوح
-  const UNDO_TABLES = ["salary_payments", "partner_payments", "contractor_payments", "supplier_payments", "hassan_treasury_expenses", "obligation_payments"];
+  const UNDO_TABLES = ["salary_payments", "partner_payments", "contractor_payments", "supplier_payments", "hassan_treasury_expenses", "hassan_transfers", "obligation_payments"];
   ipcMain.handle("dues:undo", (_e, { src, src_id, obligation_id, spawned }) => {
     if (!UNDO_TABLES.includes(src)) throw new Error("مينفعش");
     const tx = db.transaction(() => {

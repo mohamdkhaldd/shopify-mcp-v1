@@ -929,7 +929,7 @@ export const orderApi = {
 
 export const goldApi = {
   summary: (): Promise<GoldSummary> => invoke("gold:summary"),
-  add: (g: { kind: "loan" | "save"; direction: string; ref_id?: number; party?: string; date: string; grams: number; price: number; karat?: string; note?: string; method?: string | null; plan_count?: number; plan_start?: string; plan_month?: string }) => invoke("gold:add", g),
+  add: (g: { kind: "loan" | "save"; direction: string; ref_id?: number; party?: string; date: string; grams: number; price: number; karat?: string; currency?: string; note?: string; method?: string | null; plan_count?: number; plan_start?: string; plan_month?: string }) => invoke("gold:add", g),
   remove: (id: number) => invoke("gold:delete", { id }),
 };
 
@@ -954,7 +954,7 @@ export const carApi = {
 };
 
 export interface DueItem {
-  group: "installments" | "drivers" | "partners" | "contractors" | "suppliers" | "manual";
+  group: "installments" | "drivers" | "partners" | "management" | "contractors" | "suppliers" | "manual";
   ref: number;
   forMonth?: string;
   label: string;
