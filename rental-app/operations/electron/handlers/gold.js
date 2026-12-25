@@ -95,11 +95,16 @@ function register(db, ipcMain) {
   }
 
   ipcMain.handle("gold:summary", () => summary());
+  const CURRENCIES = ["EGP", "USD", "EUR", "SAR"];
   ipcMain.handle("gold:add", (_e, g) => {
+    // الرد بيبقى بنفس عملة الدين (فاضي = دهب بالجرام)
+    const refLoan = g.direction === "repay" ? summary().loans.find((l) => l.id === g.ref_id) : null;
+    const currency = g.direction === "repay" ? refLoan?.currency ?? null : g.kind !== "save" && CURRENCIES.includes(g.currency) ? g.currency : null;
     const grams = Number(g.grams);
-    const price = Number(g.price);
-    if (!(grams > 0)) throw new Error("اكتب الجرامات");
-    if (!(price > 0)) throw new Error("اكتب سعر الجرام");
+    // الجنيه المصري مالوش سعر: الفرق دايمًا صفر
+    const price = currency === "EGP" ? 1 : Number(g.price);
+    if (!(grams > 0)) throw new Error(currency ? "اكتب المبلغ" : "اكتب الجرامات");
+    if (!(price > 0)) throw new Error(currency ? "اكتب سعر العملة" : "اكتب سعر الجرام");
     if (!g.date) throw new Error("اكتب التاريخ");
     const kind = g.kind === "save" ? "save" : "loan";
     const dirs = kind === "save" ? ["buy", "sell"] : ["borrow", "lend", "repay"];
@@ -107,7 +112,7 @@ function register(db, ipcMain) {
     if (g.direction === "repay") {
       const loan = summary().loans.find((l) => l.id === g.ref_id);
       if (!loan) throw new Error("السلفة مش موجودة");
-      if (grams > loan.remaining + 0.0001) throw new Error(`الباقي ${loan.remaining} جرام بس`);
+      if (grams > loan.remaining + 0.0001) throw new Error(`الباقي ${loan.remaining} ${loan.currency ? loan.currency : "جرام"} بس`);
       if (g.plan_month && loan.repays.some((r) => r.plan_month === g.plan_month)) throw new Error("الشهر ده اتسدد قبل كده");
     }
     if (g.direction === "sell") {
@@ -115,7 +120,7 @@ function register(db, ipcMain) {
       if (!h || grams > h.grams + 0.0001) throw new Error(`عندك ${h ? h.grams : 0} جرام بس من عيار ${g.karat || "21"}`);
     }
     const info = db
-      .prepare("INSERT INTO hassan_gold (kind, direction, ref_id, party, date, grams, price, karat, note, method, plan_count, plan_start, plan_month) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .prepare("INSERT INTO hassan_gold (kind, direction, ref_id, party, date, grams, price, karat, note, method, plan_count, plan_start, plan_month, currency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(
         kind,
         g.direction,
@@ -129,11 +134,14 @@ function register(db, ipcMain) {
         g.method || null,
         kind === "loan" && g.direction !== "repay" && Number(g.plan_count) > 0 ? Math.round(Number(g.plan_count)) : null,
         kind === "loan" && g.direction !== "repay" && Number(g.plan_count) > 0 ? g.plan_start || g.date.slice(0, 7) : null,
-        g.direction === "repay" ? g.plan_month || null : null
+        g.direction === "repay" ? g.plan_month || null : null,
+        currency
       );
     return { id: Number(info.lastInsertRowid) };
   });
   ipcMain.handle("gold:update", (_e, g) => {
+    const isEGP = db.prepare("SELECT currency FROM hassan_gold WHERE id = ?").get(g.id)?.currency === "EGP";
+    if (isEGP) g = { ...g, price: 1 };
     if (!(Number(g.grams) > 0) || !(Number(g.price) > 0)) throw new Error("الجرامات والسعر");
     db.prepare("UPDATE hassan_gold SET party = ?, date = ?, grams = ?, price = ?, karat = ?, note = ?, method = ? WHERE id = ?").run(
       g.party?.trim() || null,

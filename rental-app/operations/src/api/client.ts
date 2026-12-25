@@ -752,6 +752,8 @@ export interface GoldEntry {
   price: number;
   karat: string | null;
   note: string | null;
+  /** فاضي = دهب، وإلا EGP / USD / EUR / SAR */
+  currency?: string | null;
   method?: string | null;
   gain?: number | null;
   avg?: number | null;

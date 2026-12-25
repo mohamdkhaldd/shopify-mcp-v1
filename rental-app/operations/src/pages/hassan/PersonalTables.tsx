@@ -5,6 +5,7 @@ import { ask } from "../../components/Dialogs";
 import Icon from "../../components/Icon";
 import { formatEGP } from "../../utils/format";
 import { monthLabel } from "../../utils/months";
+import { qty, rateName } from "../../utils/debt";
 
 const n = (v: number) => (Math.abs(v) < 0.5 ? "—" : Math.round(v).toLocaleString("en-US"));
 const mName = (m: string) => `${monthLabel(m)} ${m.slice(0, 4)}`;
@@ -396,10 +397,12 @@ export function DebtsTable() {
           <div key={l.id} className="bg-white rounded-card shadow-card p-4 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold text-slate-800">
-                ديون الدهب — {borrow ? "من" : "لـ"} {l.party} · {Number(l.grams.toFixed(3))} جرام عيار {l.karat ?? "21"}
+                {l.currency ? "الدين" : "ديون الدهب"} — {borrow ? "من" : "لـ"} {l.party} · {qty(l.grams, l.currency)}
+                {!l.currency && ` عيار ${l.karat ?? "21"}`}
               </h3>
               <span className="text-xs text-slate-500">
-                {borrow ? "أخدتها" : "سلّفتها"} يوم {l.date} والجرام بـ {formatEGP(l.price)} (قيمتها {formatEGP(l.value)})
+                {borrow ? "أخدتها" : "سلّفتها"} يوم {l.date}
+                {l.currency !== "EGP" && ` و${rateName(l.currency)} ${formatEGP(l.price)} (قيمتها ${formatEGP(l.value)})`}
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -408,8 +411,8 @@ export function DebtsTable() {
                   <tr>
                     <th className={th}>م</th>
                     <th className={th}>الشهر</th>
-                    <th className={th}>الجرامات</th>
-                    <th className={th}>سعر الجرام اللي اشتريت بيه</th>
+                    <th className={th}>{l.currency ? "المبلغ" : "الجرامات"}</th>
+                    <th className={th}>{rateName(l.currency)} وقت السداد</th>
                     <th className={th}>قيمة السداد</th>
                     <th className={th}>كسبت ولا خسرت</th>
                     <th className={th}></th>
@@ -422,10 +425,10 @@ export function DebtsTable() {
                       <tr key={m.month} className={r ? green : ""}>
                         <td className={td}>{i + 1}</td>
                         <td className={`${td} font-semibold whitespace-nowrap`}>{mName(m.month)}</td>
-                        <td className={td}>{Number((r?.grams ?? m.grams).toFixed(3))} جرام</td>
-                        <td className={td}>{r ? formatEGP(r.price) : "—"}</td>
+                        <td className={td}>{qty(r?.grams ?? m.grams, l.currency)}</td>
+                        <td className={td}>{r && l.currency !== "EGP" ? formatEGP(r.price) : "—"}</td>
                         <td className={td}>{r ? formatEGP(r.grams * r.price) : "—"}</td>
-                        <td className={td}>{r ? <Result v={r.gain} /> : "—"}</td>
+                        <td className={td}>{r && l.currency !== "EGP" ? <Result v={r.gain} /> : "—"}</td>
                         <td className={td}>
                           {r ? (
                             <span className="text-[11px] font-bold">
@@ -454,18 +457,19 @@ export function DebtsTable() {
                 <tfoot>
                   <tr className="font-extrabold">
                     <td colSpan={2} className={`${td} bg-slate-100`}>الإجمالي</td>
-                    <td className={`${td} bg-slate-100`}>{Number(repaidGrams.toFixed(3))} / {Number(l.grams.toFixed(3))} جرام</td>
+                    <td className={`${td} bg-slate-100`}>{qty(repaidGrams, l.currency)} / {qty(l.grams, l.currency)}</td>
                     <td className={`${td} bg-slate-100`}></td>
                     <td className={`${td} bg-slate-100`}>{formatEGP(l.paidValue)}</td>
-                    <td className={`${td} bg-slate-200`}>{l.repays.length ? <Result v={l.gain} /> : "—"}</td>
-                    <td className={`${td} bg-slate-200`}>{doneAll ? "اترد كله ✓" : `باقي ${Number(l.remaining.toFixed(3))} جم`}</td>
+                    <td className={`${td} bg-slate-200`}>{l.repays.length && l.currency !== "EGP" ? <Result v={l.gain} /> : "—"}</td>
+                    <td className={`${td} bg-slate-200`}>{doneAll ? "اترد كله ✓" : `باقي ${qty(l.remaining, l.currency)}`}</td>
                   </tr>
                 </tfoot>
               </table>
             </div>
             {doneAll && (
               <div className={`rounded-xl px-3 py-2 text-sm font-semibold ${green}`}>
-                الحصيلة النهائية: {borrow ? "أخدت" : "سلّفت"} {Number(l.grams.toFixed(3))} جرام بـ {formatEGP(l.value)}، و{borrow ? "رديتها" : "استلمتها"} كلها بـ {formatEGP(l.paidValue)} — <Result v={l.gain} />
+                الحصيلة النهائية: {borrow ? "أخدت" : "سلّفت"} {qty(l.grams, l.currency)} بـ {formatEGP(l.value)}، و{borrow ? "رديتها" : "استلمتها"} كلها بـ {formatEGP(l.paidValue)}
+                {l.currency !== "EGP" && <> — <Result v={l.gain} /></>}
               </div>
             )}
           </div>
@@ -493,33 +497,37 @@ function RepayMonthDialog({ loan, month, grams: g0, onClose, onDone }: { loan: G
   const [grams, setGrams] = useState(String(g0));
   const [price, setPrice] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const method = "hassan";
+  const method = loan.currency ? (loan.method ? "hassan" : "") : "hassan";
   const [error, setError] = useState("");
   const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-full";
-  const gain = Number(grams) > 0 && Number(price) > 0 ? (borrow ? 1 : -1) * Number(grams) * (loan.price - Number(price)) : null;
+  const gain = loan.currency !== "EGP" && Number(grams) > 0 && Number(price) > 0 ? (borrow ? 1 : -1) * Number(grams) * (loan.price - Number(price)) : null;
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      await goldApi.add({ kind: "loan", direction: "repay", ref_id: loan.id, party: loan.party ?? undefined, date, grams: Number(grams), price: Number(price), karat: loan.karat ?? undefined, method: method || null, plan_month: month });
+      await goldApi.add({ kind: "loan", direction: "repay", ref_id: loan.id, party: loan.party ?? undefined, date, grams: Number(grams), price: loan.currency === "EGP" ? 1 : Number(price), karat: loan.karat ?? undefined, method: method || null, plan_month: month });
       onDone();
     } catch (x) {
       setError((x as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ""));
     }
   }
   return (
-    <Modal title={`${borrow ? "سداد" : "استلام"} دهب — ${mName(month)}`} onClose={onClose}>
+    <Modal title={`${borrow ? "سداد" : "استلام"} ${loan.currency ? "دين" : "دهب"} — ${mName(month)}`} onClose={onClose}>
       <form onSubmit={submit} className="grid gap-3 text-sm">
         <div className="bg-slate-50 rounded-xl p-3">
-          {borrow ? "أخدت" : "سلّفت"} الدهب بسعر {formatEGP(loan.price)} للجرام. اكتب الجرامات وسعر الجرام اللي {borrow ? "اشتريت" : "استلمت"} بيه النهارده.
+          {loan.currency === "EGP"
+            ? "دين بالجنيه المصري — اكتب المبلغ اللي بتسدده."
+            : `${borrow ? "أخدت" : "سلّفت"} بسعر ${formatEGP(loan.price)}. اكتب ${loan.currency ? "المبلغ" : "الجرامات"} و${rateName(loan.currency)} النهارده.`}
         </div>
         <label className="grid gap-1 font-semibold text-slate-600">
-          الجرامات
+          {loan.currency ? "المبلغ" : "الجرامات"}
           <input type="number" min="0" step="any" value={grams} onChange={(e) => setGrams(e.target.value)} className={cls} />
         </label>
-        <label className="grid gap-1 font-semibold text-slate-600">
-          سعر الجرام اللي {borrow ? "اشتريت" : "استلمت"} بيه
-          <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className={cls} autoFocus />
-        </label>
+        {loan.currency !== "EGP" && (
+          <label className="grid gap-1 font-semibold text-slate-600">
+            {rateName(loan.currency)} اللي {borrow ? "اشتريت" : "استلمت"} بيه
+            <input type="number" min="0" step="any" value={price} onChange={(e) => setPrice(e.target.value)} className={cls} autoFocus />
+          </label>
+        )}
         <label className="grid gap-1 font-semibold text-slate-600">
           التاريخ
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cls} />
@@ -530,7 +538,7 @@ function RepayMonthDialog({ loan, month, grams: g0, onClose, onDone }: { loan: G
           </div>
         )}
         {error && <div className="text-rose-600 font-semibold">{error}</div>}
-        <button type="submit" disabled={!Number(grams) || !Number(price)} className="bg-primary text-white rounded-lg py-2.5 font-bold disabled:opacity-50">
+        <button type="submit" disabled={!Number(grams) || (loan.currency !== "EGP" && !Number(price))} className="bg-primary text-white rounded-lg py-2.5 font-bold disabled:opacity-50">
           سجّل
         </button>
       </form>
@@ -544,12 +552,12 @@ function LegacyDebtsTable({ g }: { g: GoldSummary }) {
   if (!loans.length) return null;
   const rows = loans.flatMap((l) =>
     l.repays.length
-      ? l.repays.map((r) => ({ key: `${l.id}-${r.id}`, month: r.date.slice(0, 7), who: `${l.direction === "borrow" ? "من" : "لـ"} ${l.party ?? ""}`, grams: r.grams, buy: l.price, sell: r.price, diff: r.gain }))
-      : [{ key: `${l.id}`, month: l.date.slice(0, 7), who: `${l.direction === "borrow" ? "من" : "لـ"} ${l.party ?? ""}`, grams: l.remaining, buy: l.price, sell: null as number | null, diff: null as number | null }],
+      ? l.repays.map((r) => ({ key: `${l.id}-${r.id}`, month: r.date.slice(0, 7), who: `${l.direction === "borrow" ? "من" : "لـ"} ${l.party ?? ""}`, grams: r.grams, currency: l.currency, buy: l.price, sell: r.price, diff: r.gain }))
+      : [{ key: `${l.id}`, month: l.date.slice(0, 7), who: `${l.direction === "borrow" ? "من" : "لـ"} ${l.party ?? ""}`, grams: l.remaining, currency: l.currency, buy: l.price, sell: null as number | null, diff: null as number | null }],
   );
   return (
     <div className="bg-white rounded-card shadow-card p-4 space-y-2">
-      <h3 className="font-bold text-slate-800">جدول الديون (الدهب)</h3>
+      <h3 className="font-bold text-slate-800">جدول الديون</h3>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
@@ -557,7 +565,7 @@ function LegacyDebtsTable({ g }: { g: GoldSummary }) {
               <th className={th}>م</th>
               <th className={th}>الشهر</th>
               <th className={th}>مع مين</th>
-              <th className={th}>الوزن</th>
+              <th className={th}>الوزن / المبلغ</th>
               <th className={th}>سعر الشرا</th>
               <th className={th}>سعر البيع</th>
               <th className={th}>الفرق</th>
@@ -569,7 +577,7 @@ function LegacyDebtsTable({ g }: { g: GoldSummary }) {
                 <td className={td}>{i + 1}</td>
                 <td className={`${td} whitespace-nowrap`}>{mName(r.month)}</td>
                 <td className={td}>{r.who}</td>
-                <td className={td}>{Number(r.grams.toFixed(3))} جرام</td>
+                <td className={td}>{qty(r.grams, r.currency)}</td>
                 <td className={td}>{formatEGP(r.buy)}</td>
                 <td className={td}>{r.sell == null ? "لسه" : formatEGP(r.sell)}</td>
                 <td className={`${td} font-bold ${r.diff == null ? "" : r.diff >= 0 ? "text-emerald-700" : "text-rose-600"}`}>{r.diff == null ? "—" : formatEGP(r.diff)}</td>
