@@ -1,4 +1,5 @@
 const { computeDayValue } = require("../calc");
+const { CAR_FROM, paidByManagement, managementReimbursements } = require("../mgmtDues");
 
 // حساب صاحب الكوميشن (زي الشريك): ليه كوميشن كل شهر، بيتحوّله من خزن الشركة
 // لخزنته، والباقي ليه عند الشركة. مصاريفه (تشغيل، مصروف وصدقات، هالك، عمال،
@@ -66,6 +67,13 @@ module.exports = function register(db, ipcMain, shared) {
     const inn = sumWhere("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_transfers WHERE date >= ?", from);
     const exp = sumWhere("SELECT COALESCE(SUM(amount), 0) AS t FROM hassan_treasury_expenses WHERE method = 'hassan' AND date >= ?", from);
     const rentals = sumWhere(`SELECT COALESCE(SUM(${rentTotal}), 0) AS t FROM hassan_rentals WHERE method = 'hassan' AND month >= ?`, start);
+    // اللي دفعه من جيبه على المعدات، وبنزين/مصاريف عربيته (بيستردهم من الشركة)
+    const equipmentPaid = paidByManagement(db, "").filter((r) => r.date >= from).reduce((t, r) => t + r.amount, 0);
+    const carFrom = `${start > CAR_FROM ? start : CAR_FROM}-01`;
+    const carFuel = sumWhere(
+      "SELECT COALESCE(SUM(f.amount), 0) AS t FROM car_fuel f LEFT JOIN cars c ON c.id = f.car_id WHERE COALESCE(c.kind, 'personal') <> 'work' AND f.date >= ?",
+      carFrom
+    );
     const ledger = sumWhere(
       "SELECT COALESCE(SUM(CASE WHEN type IN ('loan', 'collection') THEN amount ELSE -amount END), 0) AS t FROM hassan_ledger WHERE method = 'hassan' AND date >= ?",
       from
@@ -78,7 +86,7 @@ module.exports = function register(db, ipcMain, shared) {
     } catch {
       /* مفيش دهب */
     }
-    return round(cashOpening + inn - exp - rentals + ledger + gold);
+    return round(cashOpening + inn - exp - rentals + ledger + gold - equipmentPaid - carFuel);
   }
 
   function account(month) {
@@ -90,13 +98,15 @@ module.exports = function register(db, ipcMain, shared) {
       const commission = commissionMonth(m);
       const taken = takenIn(m);
       const spent = spentIn(m);
-      owedCum += commission - taken;
-      return { month: m, commission: round(commission), taken: round(taken), spent: round(spent.total), net: round(taken - spent.total), owed: round(owedCum) };
+      const extra = managementReimbursements(db, m).total;
+      owedCum += commission + extra - taken;
+      return { month: m, commission: round(commission), extra, taken: round(taken), spent: round(spent.total), net: round(taken - spent.total), owed: round(owedCum) };
     });
     const year = cur.slice(0, 4);
     const yRows = rows.filter((r) => r.month.startsWith(year));
     const sum = (rs, k) => round(rs.reduce((t, r) => t + r[k], 0));
-    const mRow = rows.find((r) => r.month === cur) ?? { commission: round(commissionMonth(cur)), taken: round(takenIn(cur)), spent: round(spentIn(cur).total), net: 0, owed: round(owedCum) };
+    const reimb = managementReimbursements(db, cur);
+    const mRow = rows.find((r) => r.month === cur) ?? { commission: round(commissionMonth(cur)), extra: reimb.total, taken: round(takenIn(cur)), spent: round(spentIn(cur).total), net: 0, owed: round(owedCum) };
 
     // الكوميشن على كل معدة الشهر ده، ونسبته من يومية المعدة (سعر المقاول)
     const byEq = new Map();
@@ -118,10 +128,11 @@ module.exports = function register(db, ipcMain, shared) {
       owed: round(owedCum),
       cash: cashBalance(),
       thisMonth: { ...mRow, spentDetail: spentIn(cur) },
-      thisYear: { commission: sum(yRows, "commission"), taken: sum(yRows, "taken"), spent: sum(yRows, "spent"), net: round(sum(yRows, "taken") - sum(yRows, "spent")) },
+      thisYear: { extra: sum(yRows, "extra"), commission: sum(yRows, "commission"), taken: sum(yRows, "taken"), spent: sum(yRows, "spent"), net: round(sum(yRows, "taken") - sum(yRows, "spent")) },
       all: { commission: sum(rows, "commission"), taken: sum(rows, "taken") },
       rows: rows.reverse(),
       byEquipment,
+      reimbursements: reimb,
       transfers: db.prepare("SELECT * FROM hassan_transfers ORDER BY date DESC, id DESC").all(),
     };
   }

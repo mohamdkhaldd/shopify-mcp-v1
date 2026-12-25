@@ -24,7 +24,7 @@ const KINDS = ["بنزين", "زيت", "صيانة", "غسيل", "أخرى"];
 // العربية الملاكي: البنزين والزيت حسابك الخاص، ولما تاخدها مشوار شغل بتسجل
 // سعر المشوار على المعدة (مصروف "عربية ملاكي") — بيتخصم من فلوس العربية اللي
 // اتدفعت، مش من الخزنة. الباقي خاص وبيتخصم من كوميشن حسن.
-export default function Car() {
+export default function Car({ embedded = false }: { embedded?: boolean }) {
   const [month, setMonth] = useState(currentMonthKey());
   const [data, setData] = useState<CarSummary | null>(null);
   const [equipment, setEquipment] = useState<Equipment[]>([]);
@@ -146,7 +146,7 @@ export default function Car() {
 
   return (
     <div className="space-y-6">
-      <PrintHeader title={car?.name ?? "السيارات"} subtitle={`${monthLabel(month)} ${month.slice(0, 4)}`} />
+      {!embedded && <PrintHeader title={car?.name ?? "السيارات"} subtitle={`${monthLabel(month)} ${month.slice(0, 4)}`} />}
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">السيارات</h1>
@@ -454,7 +454,7 @@ export default function Car() {
           )}
         </div>
       )}
-      <PrintSignoff />
+      {!embedded && <PrintSignoff />}
     </div>
   );
 }

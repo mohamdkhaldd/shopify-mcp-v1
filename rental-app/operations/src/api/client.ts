@@ -886,7 +886,8 @@ export const tempPartnersApi = {
   undoReturn: (id: number) => invoke("tempPartners:undoReturn", { id }),
 };
 
-export interface HassanAccountRow { month: string; commission: number; taken: number; spent: number; net: number; owed: number }
+export interface HassanAccountRow {
+  extra?: number; month: string; commission: number; taken: number; spent: number; net: number; owed: number }
 export interface HassanAccount {
   start: string;
   opening: number;
@@ -895,10 +896,16 @@ export interface HassanAccount {
   owed: number;
   cash: number;
   thisMonth: HassanAccountRow & { spentDetail: { ops: number; personal: number; charity: number; waste: number; rentals: number; total: number } };
-  thisYear: { commission: number; taken: number; spent: number; net: number };
+  thisYear: { extra: number; commission: number; taken: number; spent: number; net: number };
   all: { commission: number; taken: number };
   rows: HassanAccountRow[];
   byEquipment: { equipment_id: number; name: string; commission: number; daily: number; pct: number | null }[];
+  /** اللي الإدارة دفعته من جيبها الشهر ده (سكن، مكنيكي، عربيات) ومستحق لها */
+  reimbursements: {
+    total: number;
+    byCategory: { category: string; amount: number }[];
+    rows: { id: number; date: string; amount: number; category: string; equipment_name: string; note: string | null }[];
+  };
   transfers: { id: number; date: string; amount: number; method: string; note: string | null }[];
 }
 export interface HassanRental { id?: number; unit: string; month: string; date?: string; rent: number; electricity: number; gas: number; water: number; other: number; method?: string | null; note?: string | null }

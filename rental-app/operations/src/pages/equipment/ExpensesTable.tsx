@@ -7,6 +7,7 @@ import { DriverSalaryBreakdownRow, ExpenseCategory, MonthlyExpense } from "../..
 import { formatEGP } from "../../utils/format";
 import { PAYMENT_METHODS, paymentMethodLabel } from "../../utils/paymentMethods";
 import { daysInMonth } from "../../utils/months";
+import { person } from "../../person";
 
 // المصروف بيتفلتر حسب الشهر المعروض، فلازم تاريخه يقع جوه نفس الشهر ده —
 // وإلا كان هيتسجل وميظهرش أبدًا في أي شهر بتتصفحه.
@@ -56,6 +57,13 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
   }, [month]);
 
   const monthDates = daysInMonth(month);
+
+  // السكن والمكنيكي بتدفعهم الإدارة في العادة — بنختارها لوحدنا (وتقدر تغيّرها)
+  function pickCategory(value: string) {
+    setCategoryId(value);
+    const name = value.startsWith("new:") ? value.split(":").slice(2).join(":") : categories.find((c) => String(c.id) === value)?.name ?? "";
+    if (/سكن|مكني|ميكاني/.test(name)) setPaymentMethod("hassan");
+  }
 
   async function handleAdd(e: FormEvent) {
     e.preventDefault();
@@ -120,7 +128,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
         </div>
         <div>
           <label className="block text-xs text-slate-400 mb-1">نوع المصروف</label>
-          <CategoryPicker categories={categories} value={categoryId} onChange={setCategoryId} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+          <CategoryPicker categories={categories} value={categoryId} onChange={pickCategory} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
         </div>
         <div>
           <label className="block text-xs text-slate-400 mb-1">القيمة كاملة</label>
@@ -169,6 +177,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
                 {m.label}
               </option>
             ))}
+            <option value="hassan">دفعتها {person()} — تترد لها</option>
           </select>
         </div>
         <div>

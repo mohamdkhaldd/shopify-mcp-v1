@@ -1,4 +1,5 @@
 const { carPersonalAllMonths } = require("../extras");
+const { paidByManagement } = require("../mgmtDues");
 
 // عمال حسن ومرتباتهم
 module.exports = function register(db, ipcMain, shared) {
@@ -184,7 +185,7 @@ module.exports = function register(db, ipcMain, shared) {
       db
         .prepare(
           `SELECT COALESCE(SUM(CASE WHEN type IN ('loan', 'collection') THEN amount ELSE -amount END), 0) AS total
-           FROM hassan_ledger WHERE method IS NOT NULL ${where}`
+           FROM hassan_ledger WHERE method IS NOT NULL AND method <> 'none' ${where}`
         )
         .get(...args).total;
     const allTimeLedger = ledgerCash("");
@@ -197,7 +198,8 @@ module.exports = function register(db, ipcMain, shared) {
     const allTimeGold = goldCash(goldRows);
     const monthGold = goldCash(goldRows.filter((r) => r.date.startsWith(month)));
     return {
-      balance: allTimeCommission - allTimeSpent + allTimeLedger + allTimeGold,
+      // + اللي دفعه من جيبه على المعدات (الشركة مدينة له بيه)
+      balance: allTimeCommission - allTimeSpent + allTimeLedger + allTimeGold + paidByManagement(db, "").reduce((t, r) => t + r.amount, 0),
       allTimeGold,
       monthGold,
       allTimeLedger,

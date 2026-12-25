@@ -37,7 +37,6 @@ export const navItems: NavItem[] = [
   { id: "partners", label: "الشركاء", icon: "partners" },
   { id: "salaries", label: "السائقين", icon: "salaries" },
   { id: "custody", label: "العهد", icon: "custody" },
-  { id: "car", label: "السيارات", icon: "car" },
   { id: "store", label: "المخزن والمشتريات", icon: "suppliers" },
   { id: "obligations", label: "الالتزامات والمستحقات", icon: "calendar", group: "المتابعة" },
   { id: "certificates", label: "شهادات المعايرة والضمان", icon: "reports" },

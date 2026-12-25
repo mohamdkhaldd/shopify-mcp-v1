@@ -7,6 +7,7 @@ import { formatEGP } from "../../utils/format";
 import { monthLabel } from "../../utils/months";
 import { PAYMENT_METHODS, hassanLabel, paymentMethodLabel } from "../../utils/paymentMethods";
 import { person } from "../../person";
+import ManagementDues from "./ManagementDues";
 
 const mName = (m: string) => `${monthLabel(m)} ${m.slice(0, 4)}`;
 const todayISO = () => new Date().toISOString().slice(0, 10);
@@ -45,6 +46,8 @@ export default function AccountTab({ month }: { month: string }) {
         </button>
       </div>
 
+      <ManagementDues account={a} month={month} onChanged={refresh} />
+
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white rounded-card shadow-card p-5">
           <h3 className="font-bold text-slate-800 mb-1">الشهر ده: اللي خده واللي صرفه</h3>
@@ -54,12 +57,13 @@ export default function AccountTab({ month }: { month: string }) {
           <Line label="المصروف والصدقات والهالك" v={-m.spentDetail.personal} />
           <Line label="الإيجارات" v={-m.spentDetail.rentals} />
           <Line label="الصافي آخر الشهر" v={m.taken - m.spentDetail.total} strong />
-          <Line label={`لسه له عند الشركة من الشهر ده`} v={Math.max(0, m.commission - m.taken)} />
+          <Line label={`لسه له عند الشركة من الشهر ده`} v={Math.max(0, m.commission + (m.extra ?? 0) - m.taken)} />
         </div>
         <div className="bg-white rounded-card shadow-card p-5">
           <h3 className="font-bold text-slate-800 mb-1">سنة {month.slice(0, 4)}</h3>
           <p className="text-xs text-slate-400 mb-3">من أول السنة (أو من شهر البداية) لحد {monthLabel(month)}.</p>
           <Line label="الكوميشن" v={a.thisYear.commission} />
+          <Line label="دفعه من جيبه (سكن، مكنيكي، عربيات)" v={a.thisYear.extra} />
           <Line label="خد من الشركة" v={a.thisYear.taken} />
           <Line label="مصاريفه" v={-a.thisYear.spent} />
           <Line label="الصافي (خد − صرف)" v={a.thisYear.net} strong />
@@ -74,6 +78,7 @@ export default function AccountTab({ month }: { month: string }) {
             <tr className="text-slate-400 border-b border-slate-100">
               <th className="text-start py-2">الشهر</th>
               <th className="text-start py-2">الكوميشن</th>
+              <th className="text-start py-2">سكن ومكنيكي وعربيات</th>
               <th className="text-start py-2">خد من الشركة</th>
               <th className="text-start py-2">صرف</th>
               <th className="text-start py-2">الصافي</th>
@@ -85,6 +90,7 @@ export default function AccountTab({ month }: { month: string }) {
               <tr key={r.month} className={`border-b border-slate-50 ${r.month === month ? "bg-primary-light/50" : ""}`}>
                 <td className="py-2 font-semibold">{mName(r.month)}</td>
                 <td className="py-2">{formatEGP(r.commission)}</td>
+                <td className="py-2">{formatEGP(r.extra ?? 0)}</td>
                 <td className="py-2">{formatEGP(r.taken)}</td>
                 <td className="py-2 text-rose-600">{formatEGP(r.spent)}</td>
                 <td className={`py-2 font-bold ${r.net < 0 ? "text-rose-600" : ""}`}>{formatEGP(r.net)}</td>
@@ -93,7 +99,7 @@ export default function AccountTab({ month }: { month: string }) {
             ))}
             {a.rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="py-4 text-center text-slate-400">
+                <td colSpan={7} className="py-4 text-center text-slate-400">
                   الحساب بيبدأ من {mName(a.start)}.
                 </td>
               </tr>

@@ -16,10 +16,11 @@ import { DebtsTable, InstallmentsTable, RentalsTable } from "./hassan/PersonalTa
 import ExpensesTab from "./hassan/ExpensesTab";
 import LedgerTab from "./hassan/LedgerTab";
 import WorkersTab from "./hassan/WorkersTab";
+import Car from "./Car";
 
 export default function Hassan() {
   const [month, setMonth] = useState(currentMonthKey());
-  const [tab, setTab] = useState<"commission" | "expenses" | "spending" | "personal" | "workers">("commission");
+  const [tab, setTab] = useState<"commission" | "expenses" | "spending" | "personal" | "workers" | "cars">("commission");
   const [spend, setSpend] = useState<"personal" | "charity" | "waste">("personal");
   const [personal, setPersonal] = useState<"ledger" | "installments" | "rentals" | "debts">("ledger");
   const printTitle =
@@ -29,6 +30,8 @@ export default function Hassan() {
         ? `${spend === "personal" ? "المصروف" : spend === "charity" ? "الصدقات" : "الهالك"} — ${person()}`
         : tab === "personal"
           ? `${personal === "ledger" ? "الحساب الشخصي" : personal === "installments" ? "الأقساط" : personal === "rentals" ? "الإيجارات" : "الديون"} — ${person()}`
+          : tab === "cars"
+            ? "السيارات"
           : tab === "workers"
             ? `مرتبات عمال ${person()}`
             : `كوميشن ${person()}`;
@@ -60,6 +63,7 @@ export default function Hassan() {
             ["spending", "المصروف والصدقات", "partners"],
             ["personal", "الحساب الشخصي", "hassan"],
             ["workers", "مرتبات العمال", "salaries"],
+            ["cars", "السيارات", "car"],
           ] as const
         ).map(([k, label, icon]) => (
           <button
@@ -120,6 +124,7 @@ export default function Hassan() {
         </div>
       )}
       {tab === "workers" && <WorkersTab month={month} />}
+      {tab === "cars" && <Car embedded />}
 
       <PrintSignoff />
     </div>
