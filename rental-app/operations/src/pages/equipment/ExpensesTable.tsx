@@ -1,5 +1,5 @@
 import { FormEvent, Fragment, useEffect, useState } from "react";
-import { EXPENSE_GROUPS, GROUP_COLORS } from "../../utils/expenseGroups";
+import { groupColors, useExpenseGroups } from "../../utils/expenseGroups";
 import CategoryPicker, { resolveCategory } from "../../components/CategoryPicker";
 import EditRowButton from "../../components/EditRowButton";
 import { equipmentApi, expenseCategoriesApi, monthlyExpensesApi } from "../../api/client";
@@ -26,8 +26,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
   const [expenses, setExpenses] = useState<MonthlyExpense[]>([]);
   const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [driverSalaryBreakdown, setDriverSalaryBreakdown] = useState<DriverSalaryBreakdownRow[]>([]);
-  // نصيب الشراكة المؤقتة (محسوب من يومية المعدة) — بيظهر تحت «مصاريف إدارية»
-  const [tempShares, setTempShares] = useState<{ label: string; amount: number }[]>([]);
+  const { groups } = useExpenseGroups();
   const [loading, setLoading] = useState(true);
   const [categoryId, setCategoryId] = useState("");
   const [amount, setAmount] = useState("");
@@ -43,10 +42,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
 
   const refresh = () => monthlyExpensesApi.list(equipmentId, month).then(setExpenses);
   const refreshDriverSalary = () =>
-    equipmentApi.summary(equipmentId, month).then((s) => {
-      setDriverSalaryBreakdown(s.driverSalaryBreakdown);
-      setTempShares((s.expenseGroups ?? []).find((g) => g.key === "admin")?.items.filter((x) => x.label.startsWith("شراكة مؤقتة")) ?? []);
-    });
+    equipmentApi.summary(equipmentId, month).then((s) => setDriverSalaryBreakdown(s.driverSalaryBreakdown));
 
   useEffect(() => {
     setLoading(true);
@@ -106,7 +102,7 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
   }
 
   const driverSalaryTotal = driverSalaryBreakdown.reduce((sum, d) => sum + d.amount, 0);
-  const total = expenses.reduce((sum, e) => sum + e.amount, 0) + driverSalaryTotal + tempShares.reduce((t, x) => t + x.amount, 0);
+  const total = expenses.reduce((sum, e) => sum + e.amount, 0) + driverSalaryTotal;
 
   return (
     <div className="bg-white rounded-card shadow-card p-5">
@@ -236,28 +232,19 @@ export default function ExpensesTable({ equipmentId, month, onChanged }: Expense
               </tr>
             </thead>
             <tbody>
-              {EXPENSE_GROUPS.map((g) => {
-                const rows = expenses.filter((exp) => (exp.category_grp ?? "petty") === g.key);
+              {groups.map((g) => {
+                const rows = expenses.filter((exp) => (groups.some((x) => x.key === exp.category_grp) ? exp.category_grp : "petty") === g.key);
                 const drivers = g.key === "driver" ? driverSalaryBreakdown : [];
-                const temps = g.key === "admin" ? tempShares : [];
-                if (!rows.length && !drivers.length && !temps.length) return null;
-                const sub = rows.reduce((t, x) => t + x.amount, 0) + drivers.reduce((t, x) => t + x.amount, 0) + temps.reduce((t, x) => t + x.amount, 0);
-                const c = GROUP_COLORS[g.key];
+                if (!rows.length && !drivers.length) return null;
+                const sub = rows.reduce((t, x) => t + x.amount, 0) + drivers.reduce((t, x) => t + x.amount, 0);
+                const c = groupColors(g.color);
                 return (
                   <Fragment key={g.key}>
                     <tr className="group-head" style={{ background: c.head, color: c.text }}>
                       <td colSpan={2} className="py-1.5 px-2 font-extrabold">{g.label}</td>
                       <td className="py-1.5 font-extrabold">{formatEGP(sub)}</td>
-                      <td colSpan={3} className="py-1.5 text-xs">{rows.length + drivers.length + temps.length} بند</td>
+                      <td colSpan={3} className="py-1.5 text-xs">{rows.length + drivers.length} بند</td>
                     </tr>
-                    {temps.map((x) => (
-                      <tr key={x.label} className="border-b border-white" style={{ background: c.row }}>
-                        <td className="py-2 text-slate-400">—</td>
-                        <td className="py-2 font-semibold text-slate-700">{x.label}</td>
-                        <td className="py-2 text-slate-600">{formatEGP(x.amount)}</td>
-                        <td className="py-2 text-slate-400" colSpan={3}>محسوبة من يومية المعدة — من صفحة الشركاء ← الشراكة المؤقتة</td>
-                      </tr>
-                    ))}
                     {drivers.map((d) => (
                 <tr key={d.name} className="border-b border-white" style={{ background: c.row }}>
                   <td className="py-2 text-slate-400">—</td>

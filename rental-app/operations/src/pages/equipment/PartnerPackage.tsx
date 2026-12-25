@@ -5,8 +5,8 @@ import { useBrand } from "../../brand";
 import { dailyLogsApi, equipmentApi, equipmentShiftsApi, monthlyExpensesApi, paperSheetsApi, printApi } from "../../api/client";
 import { DailyLog, Equipment, EquipmentSummary, MonthlyExpense, PaperSheet } from "../../api/types";
 import { formatEGP } from "../../utils/format";
-import { monthLabel } from "../../utils/months";
-import { EXPENSE_GROUPS, GROUP_COLORS } from "../../utils/expenseGroups";
+import { monthLabel, weekdayLabel } from "../../utils/months";
+import { groupColors } from "../../utils/expenseGroups";
 
 interface PackageData {
   summary: EquipmentSummary;
@@ -90,12 +90,13 @@ function DriverSheet({ logs }: { logs: DailyLog[] }) {
   const total = logs.reduce((s, l) => s + l.day_value, 0);
   return (
     <>
-      <table className="w-full text-sm">
+      <table className="serki-table w-full text-sm">
         <thead>
           <tr>
             <th className={th}>اليوم</th>
             <th className={th}>الموقع</th>
             <th className={th}>الحالة</th>
+            <th className={th}>من – إلى</th>
             <th className={th}>الساعات</th>
             <th className={th}>سعر اليوم</th>
             <th className={th}>القيمة</th>
@@ -103,10 +104,11 @@ function DriverSheet({ logs }: { logs: DailyLog[] }) {
         </thead>
         <tbody>
           {logs.map((l) => (
-            <tr key={l.id}>
-              <td className={td}>{l.date.slice(8, 10)}/{l.date.slice(5, 7)}</td>
+            <tr key={l.id} className={weekdayLabel(l.date) === "جمعة" ? "friday" : ""}>
+              <td className={td}>{l.date.slice(8, 10)}/{l.date.slice(5, 7)} ({weekdayLabel(l.date)})</td>
               <td className={td}>{l.site_name ?? ""}</td>
               <td className={td}>{l.is_day_off ? "مشتغلش" : l.is_paid_leave ? "إجازة مدفوعة" : "شغال"}</td>
+              <td className={td} dir="ltr">{!l.is_day_off && l.start_time && l.end_time ? `${l.start_time} – ${l.end_time}` : "—"}{l.lunch ? " +غدا" : ""}</td>
               <td className={td}>
                 {l.is_day_off || l.is_paid_leave ? "—" : `${l.actual_hours ?? l.base_hours ?? ""}${l.base_hours ? ` / ${l.base_hours}` : ""}`}
               </td>
@@ -117,7 +119,7 @@ function DriverSheet({ logs }: { logs: DailyLog[] }) {
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={5} className="pt-2 font-bold">
+            <td colSpan={6} className="pt-2 font-bold">
               أيام الشغل: {worked} — الإجمالي
             </td>
             <td className="pt-2 font-extrabold">{formatEGP(total)}</td>
@@ -222,11 +224,11 @@ export function EquipmentPages({
                 </tr>
               </thead>
               <tbody>
-                {EXPENSE_GROUPS.map((g) => {
+                {(s.expenseGroups ?? []).map((g) => {
                   const rows = data.expenses.filter((e) => (e.category_grp ?? "petty") === g.key);
                   const drivers = g.key === "driver" ? s.driverSalaryBreakdown : [];
                   if (!rows.length && !drivers.length) return null;
-                  const c = GROUP_COLORS[g.key];
+                  const c = groupColors(g.color);
                   const sub = rows.reduce((t, x) => t + x.amount, 0) + drivers.reduce((t, x) => t + x.amount, 0);
                   return (
                     <Fragment key={g.key}>

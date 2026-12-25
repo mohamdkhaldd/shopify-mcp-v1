@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { ExpenseCategory } from "../api/types";
 import { expenseCategoriesApi } from "../api/client";
-import { EXPENSE_GROUPS } from "../utils/expenseGroups";
+import { useExpenseGroups } from "../utils/expenseGroups";
 
 // المصروف على خطوتين: تختار النوع العام (إدارية، سائق، أعطال، نثريات، صيانة
 // دورية، تطوير) وبعدين تكتب البند بنفسك (زيت 15W40، كاوتش أمامي…) — والبنود
@@ -29,6 +29,7 @@ export default function CategoryPicker({
   emptyLabel?: string;
 }) {
   const listId = useId();
+  const { groups } = useExpenseGroups();
   const current = categories.find((c) => String(c.id) === value);
   const [grp, setGrp] = useState<string>(current?.grp ?? (value.startsWith("new:") ? value.split(":")[1] : ""));
   const [text, setText] = useState(current?.name ?? (value.startsWith("new:") ? value.split(":").slice(2).join(":") : ""));
@@ -59,7 +60,7 @@ export default function CategoryPicker({
         aria-label="نوع المصروف العام"
       >
         <option value="">النوع العام</option>
-        {EXPENSE_GROUPS.map((g) => (
+        {groups.map((g) => (
           <option key={g.key} value={g.key}>
             {g.label}
           </option>

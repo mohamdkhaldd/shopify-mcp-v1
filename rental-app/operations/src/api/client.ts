@@ -334,6 +334,9 @@ export const expenseCategoriesApi = {
   create: (name: string, counts_as_commission = false, own_fund = false, grp?: string): Promise<ExpenseCategory> =>
     invoke("expenseCategories:create", { name, counts_as_commission, own_fund, grp }),
   setGroup: (id: number, grp: string) => invoke("expenseCategories:setGroup", { id, grp }),
+  groups: (): Promise<{ key: string; label: string; color: string }[]> => invoke("expenseCategories:groups"),
+  saveGroup: (group: { key?: string; label: string; color: string }) => invoke("expenseGroups:save", group),
+  removeGroup: (key: string) => invoke("expenseGroups:delete", { key }),
   ensure: (grp: string, name: string): Promise<number> => invoke("expenseCategories:ensure", { grp, name }),
   update: (id: number, name: string, counts_as_commission: boolean, own_fund = false): Promise<ExpenseCategory> =>
     invoke("expenseCategories:update", { id, name, counts_as_commission, own_fund }),

@@ -2,10 +2,10 @@ import { useEffect, useState } from "react";
 import { dailyLogsApi, equipmentApi, equipmentShiftsApi, monthlyExpensesApi } from "../../api/client";
 import { DailyLog, Equipment, EquipmentSummary, MonthlyExpense } from "../../api/types";
 import { formatEGP } from "../../utils/format";
-import { monthLabel } from "../../utils/months";
+import { monthLabel, weekdayLabel } from "../../utils/months";
 import { person } from "../../person";
 import { PackageShell, Page } from "./PartnerPackage";
-import { GROUP_COLORS } from "../../utils/expenseGroups";
+import { groupColors } from "../../utils/expenseGroups";
 
 // تقرير المعدة في ورقة A4 واحدة: السركي والمقاول يوم بيوم جنب بعض، المصروفات،
 // صافي الربح، وتوزيعه على الشركاء. لو الشهر طويل الصفحة بتصغر لوحدها.
@@ -107,7 +107,7 @@ function OnePage({ equipment, month, onReady }: { equipment: Equipment; month: s
             {drivers && <>السركي: {drivers} </>}
             {contractors && <>— المقاول: {contractors}</>}
           </div>
-          <table className="w-full text-[11px]">
+          <table className="serki-table w-full text-[11px]">
             <thead>
               <tr>
                 <th className={th}>اليوم</th>
@@ -123,7 +123,7 @@ function OnePage({ equipment, month, onReady }: { equipment: Equipment; month: s
                 const b = con.get(dt);
                 const mismatch = a && b && worked(a) && worked(b) && (a.actual_hours ?? a.base_hours) !== (b.actual_hours ?? b.base_hours);
                 return (
-                  <tr key={dt} className={mismatch ? "bg-rose-50" : ""}>
+                  <tr key={dt} className={weekdayLabel(dt) === "جمعة" ? "friday" : mismatch ? "bg-rose-50" : ""}>
                     <td className={td}>{dt.slice(8, 10)}/{dt.slice(5, 7)}</td>
                     <td className={td}>{hours(a)}</td>
                     <td className={td}>{a && a.day_value ? n(a.day_value) : ""}</td>
@@ -162,9 +162,9 @@ function OnePage({ equipment, month, onReady }: { equipment: Equipment; month: s
             <table className="w-full text-[11px] mt-1">
               <tbody>
                 {(s.expenseGroups ?? []).map((g) => (
-                  <tr key={g.key} className={g.amount ? "" : "text-slate-300"} style={g.amount ? { background: GROUP_COLORS[g.key]?.row } : undefined}>
+                  <tr key={g.key} className={g.amount ? "" : "text-slate-300"} style={g.amount ? { background: groupColors(g.color).row } : undefined}>
                     <td className={td}>
-                      <b style={g.amount ? { color: GROUP_COLORS[g.key]?.text } : undefined}>{g.label}</b>
+                      <b style={g.amount ? { color: groupColors(g.color).text } : undefined}>{g.label}</b>
                       {g.items.length > 0 && <span className="text-slate-500"> — {g.items.map((x) => `${x.label} ${n(x.amount)}`).join("، ")}</span>}
                     </td>
                     <td className={`${td} text-end font-semibold`}>{n(g.amount)}</td>

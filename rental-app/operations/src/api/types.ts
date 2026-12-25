@@ -136,7 +136,7 @@ export interface DriverSalaryBreakdownRow {
 
 export interface EquipmentSummary {
   /** المصروفات متقسمة على الـ ٦ أنواع العامة */
-  expenseGroups?: { key: string; label: string; amount: number; items: { label: string; amount: number }[] }[];
+  expenseGroups?: { key: string; label: string; color?: string; amount: number; items: { label: string; amount: number }[] }[];
   driverIncome: number;
   marketIncome: number;
   income: number;

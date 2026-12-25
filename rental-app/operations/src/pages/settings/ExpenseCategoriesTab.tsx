@@ -5,7 +5,8 @@ import Icon from "../../components/Icon";
 import { toast } from "../../components/Dialogs";
 import { useUndo } from "../../context/UndoContext";
 import { person } from "../../person";
-import { EXPENSE_GROUPS } from "../../utils/expenseGroups";
+import { groupColors, useExpenseGroups } from "../../utils/expenseGroups";
+import ExpenseGroupForm, { errorText } from "./ExpenseGroupsEditor";
 
 export default function ExpenseCategoriesTab() {
   const [items, setItems] = useState<ExpenseCategory[]>([]);
@@ -14,6 +15,26 @@ export default function ExpenseCategoriesTab() {
   const [grp, setGrp] = useState("maintenance");
   const [loading, setLoading] = useState(true);
   const { pushUndo } = useUndo();
+  const { groups, reload } = useExpenseGroups();
+  const [editingGroup, setEditingGroup] = useState<string | null>(null);
+  const [itemText, setItemText] = useState<Record<string, string>>({});
+
+  async function addUnder(key: string) {
+    const text = (itemText[key] ?? "").trim();
+    if (!text) return;
+    await expenseCategoriesApi.create(text, false, false, key);
+    setItemText((t) => ({ ...t, [key]: "" }));
+    await refresh();
+  }
+
+  async function removeGroup(key: string) {
+    try {
+      await expenseCategoriesApi.removeGroup(key);
+      await reload();
+    } catch (e) {
+      toast(errorText(e), "bad");
+    }
+  }
 
   const refresh = () => expenseCategoriesApi.list().then(setItems);
 
@@ -59,13 +80,16 @@ export default function ExpenseCategoriesTab() {
     <div className="bg-white rounded-card shadow-card p-5">
       <h2 className="font-bold text-slate-800 mb-1">أنواع المصروفات</h2>
       <p className="text-xs text-slate-500 mb-2">
-        كل مصروف تحت نوع من الـ ٦ أنواع العامة (مصاريف إدارية، سائق، أعطال، نثريات، صيانة دورية، تطوير)، وتحت كل نوع البنود اللي بتكتبها انت (زي تحت الصيانة الدورية: زيت، فلاتر). مرتب
-        السائق بيتحسب لوحده تحت «سائق».
+        اكتب انت اسم النوع الكبير واختار لونه، وتحت كل نوع اكتب البنود بتاعته (زي تحت الصيانة الدورية: زيت، فلاتر). مرتب السائق بيتحسب لوحده تحت نوع السائق.
       </p>
       <p className="text-xs text-slate-400 mb-4">
         "يتحسب في كوميشن {person()}": أي مصروف من النوع ده على أي معدة يتضاف لكوميشن {person()}. "خزنة لوحدها" (زي المكنيكي
         والسكن): بيدخل خزنة باسم النوع ده في صفحة {person()} ← الخزن، مش في الكوميشن.
       </p>
+
+      <div className="rounded-xl bg-slate-50 p-3 mb-3">
+        <ExpenseGroupForm onDone={reload} />
+      </div>
 
       <form onSubmit={handleAdd} className="flex flex-wrap items-center gap-2 mb-5">
         <input
@@ -75,7 +99,7 @@ export default function ExpenseCategoriesTab() {
           className="flex-1 min-w-[160px] rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
         />
         <select value={grp} onChange={(e) => setGrp(e.target.value)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white" aria-label="تحت أنهي نوع">
-          {EXPENSE_GROUPS.map((g) => (
+          {groups.map((g) => (
             <option key={g.key} value={g.key}>
               تحت: {g.label}
             </option>
@@ -105,14 +129,52 @@ export default function ExpenseCategoriesTab() {
         <div className="text-sm text-slate-400">لسه مفيش أنواع مصروفات مسجلة.</div>
       ) : (
         <div className="space-y-4">
-          {EXPENSE_GROUPS.map((g) => {
+          {groups.map((g) => {
             const list = items.filter((i) => (i.grp ?? "petty") === g.key);
             return (
-              <div key={g.key} className="rounded-xl border border-slate-200">
-                <div className="px-3 py-2 bg-slate-50 rounded-t-xl flex items-center justify-between">
-                  <b className="text-sm text-slate-800">{g.label}</b>
-                  <span className="text-xs text-slate-400">{g.key === "driver" ? "+ مرتب السائق لوحده" : `${list.length} بند`}</span>
+              <div key={g.key} className="rounded-xl border-2" style={{ borderColor: groupColors(g.color).head }}>
+                <div className="px-3 py-2 rounded-t-lg flex flex-wrap items-center justify-between gap-2" style={{ background: groupColors(g.color).head, color: groupColors(g.color).text }}>
+                  <b className="text-sm">{g.label}</b>
+                  <span className="flex items-center gap-3 text-xs font-semibold">
+                    <span>{g.key === "driver" ? "+ مرتب السائق لوحده" : `${list.length} بند`}</span>
+                    <button type="button" onClick={() => setEditingGroup(editingGroup === g.key ? null : g.key)} className="underline">
+                      تعديل الاسم واللون
+                    </button>
+                    {g.key !== "driver" && g.key !== "petty" && (
+                      <button type="button" onClick={() => removeGroup(g.key)} className="underline">
+                        مسح النوع
+                      </button>
+                    )}
+                  </span>
                 </div>
+                {editingGroup === g.key && (
+                  <div className="p-3 border-b border-slate-100">
+                    <ExpenseGroupForm
+                      group={g}
+                      onDone={() => {
+                        setEditingGroup(null);
+                        reload();
+                      }}
+                    />
+                  </div>
+                )}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    addUnder(g.key);
+                  }}
+                  className="flex gap-2 px-3 pt-2"
+                >
+                  <input
+                    value={itemText[g.key] ?? ""}
+                    onChange={(e) => setItemText((t) => ({ ...t, [g.key]: e.target.value }))}
+                    placeholder={`اكتب بند جديد تحت «${g.label}»`}
+                    className="flex-1 rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
+                  />
+                  <button type="submit" disabled={!(itemText[g.key] ?? "").trim()} className="rounded-lg bg-primary text-white px-3 text-sm font-semibold disabled:opacity-50">
+                    أضف
+                  </button>
+                </form>
                 {list.length === 0 ? (
                   <div className="px-3 py-2.5 text-xs text-slate-400">مفيش بنود تحته لسه.</div>
                 ) : (
@@ -130,7 +192,7 @@ export default function ExpenseCategoriesTab() {
                             className="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white"
                             aria-label="انقله لنوع تاني"
                           >
-                            {EXPENSE_GROUPS.map((x) => (
+                            {groups.map((x) => (
                               <option key={x.key} value={x.key}>
                                 {x.label}
                               </option>

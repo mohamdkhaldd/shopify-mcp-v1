@@ -1,21 +1,31 @@
-// نفس الأنواع العامة اللي في operations/electron/expenseGroups.js
-export const EXPENSE_GROUPS = [
-  { key: "admin", label: "مصاريف إدارية" },
-  { key: "driver", label: "سائق" },
-  { key: "breakdown", label: "أعطال" },
-  { key: "petty", label: "نثريات" },
-  { key: "maintenance", label: "صيانة دورية" },
-  { key: "development", label: "تطوير" },
-] as const;
-export type ExpenseGroupKey = (typeof EXPENSE_GROUPS)[number]["key"];
-export const groupLabel = (k?: string | null) => EXPENSE_GROUPS.find((g) => g.key === k)?.label ?? "نثريات";
+import { useEffect, useState } from "react";
+import { expenseCategoriesApi } from "../api/client";
 
-// لون لكل نوع (بيتطبع كمان): العنوان أغمق والسطور أفتح
-export const GROUP_COLORS: Record<string, { head: string; row: string; text: string }> = {
-  admin: { head: "#dbeafe", row: "#f1f6fe", text: "#1e3a8a" },
-  driver: { head: "#fde68a", row: "#fffbeb", text: "#78350f" },
-  breakdown: { head: "#fecdd3", row: "#fff1f2", text: "#881337" },
-  petty: { head: "#e9d5ff", row: "#faf5ff", text: "#581c87" },
-  maintenance: { head: "#bbf7d0", row: "#f0fdf4", text: "#14532d" },
-  development: { head: "#bae6fd", row: "#f0f9ff", text: "#0c4a6e" },
+// الأنواع العامة للمصروفات — انت اللي بتكتب اسمها وتختار لونها من الإعدادات
+export interface ExpenseGroup {
+  key: string;
+  label: string;
+  color: string;
+}
+
+export function useExpenseGroups() {
+  const [groups, setGroups] = useState<ExpenseGroup[]>([]);
+  const reload = () => expenseCategoriesApi.groups().then(setGroups);
+  useEffect(() => {
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return { groups, reload };
+}
+
+const mix = (hex: string, amount: number, base: number) => {
+  const n = parseInt(/^#[0-9a-f]{6}$/i.test(hex) ? hex.slice(1) : "64748b", 16);
+  const part = (v: number) => Math.round(v * amount + base * (1 - amount));
+  return `#${[n >> 16, (n >> 8) & 255, n & 255].map((v) => part(v).toString(16).padStart(2, "0")).join("")}`;
 };
+// لون لكل نوع (بيتطبع كمان): العنوان أغمق والسطور أفتح
+export const groupColors = (color?: string) => ({
+  head: mix(color ?? "", 0.3, 255),
+  row: mix(color ?? "", 0.07, 255),
+  text: mix(color ?? "", 0.55, 0),
+});
