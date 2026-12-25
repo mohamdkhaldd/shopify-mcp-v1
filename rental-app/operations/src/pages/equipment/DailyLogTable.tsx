@@ -6,6 +6,7 @@ import { formatEGP } from "../../utils/format";
 import { useUndo } from "../../context/UndoContext";
 import { person } from "../../person";
 import { netWork } from "../../utils/workNet";
+import { workHours } from "../../utils/workHours";
 
 interface Person {
   id: number;
@@ -53,6 +54,9 @@ interface RowDraft {
   note: string;
   site_name: string;
   overtime_rate: string;
+  start_time: string;
+  end_time: string;
+  lunch: boolean;
   day_value: number;
   saving: boolean;
 }
@@ -72,6 +76,9 @@ function emptyRow(): RowDraft {
     note: "",
     site_name: "",
     overtime_rate: "",
+    start_time: "",
+    end_time: "",
+    lunch: false,
     day_value: 0,
     saving: false,
   };
@@ -144,6 +151,8 @@ export default function DailyLogTable({
   const [bulkRate, setBulkRate] = useState("");
   const [bulkBaseHours, setBulkBaseHours] = useState("8");
   const [bulkSite, setBulkSite] = useState("");
+  const [bulkStart, setBulkStart] = useState("");
+  const [bulkEnd, setBulkEnd] = useState("");
   const [bulkApplying, setBulkApplying] = useState(false);
   const [bulkClearing, setBulkClearing] = useState(false);
   const { pushUndo } = useUndo();
@@ -201,6 +210,9 @@ export default function DailyLogTable({
       note: log.note ?? "",
       site_name: log.site_name ?? "",
       overtime_rate: log.overtime_rate?.toString() ?? "",
+      start_time: log.start_time ?? "",
+      end_time: log.end_time ?? "",
+      lunch: !!log.lunch,
       day_value: log.day_value,
       saving: false,
     };
@@ -231,6 +243,9 @@ export default function DailyLogTable({
       note: log.note,
       site_name: log.site_name,
       overtime_rate: log.overtime_rate,
+      start_time: log.start_time,
+      end_time: log.end_time,
+      lunch: log.lunch,
     });
   }
 
@@ -248,6 +263,26 @@ export default function DailyLogTable({
   function handleActualHoursChange(date: string, value: string) {
     const row = rows[date] ?? emptyRow();
     updateRow(date, { actual_hours: value, overtime_hours: overtimeFromHours(value, row.base_hours) });
+  }
+
+  // «من – إلى»: الساعات والأوفر بيتحسبوا لوحدهم
+  function handleTimeChange(date: string, patch: { start_time?: string; end_time?: string }) {
+    const row = { ...(rows[date] ?? emptyRow()), ...patch };
+    const hours = workHours(row.start_time, row.end_time, row.lunch);
+    updateRow(date, hours == null ? patch : { ...patch, actual_hours: String(hours), overtime_hours: overtimeFromHours(String(hours), row.base_hours) });
+  }
+
+  // زرار «ساعة الغدا»: اشتغل في الغدا = ساعة زيادة فوق اليوم
+  async function toggleLunch(date: string) {
+    const row = rows[date] ?? emptyRow();
+    if (row.is_day_off) return;
+    const lunch = !row.lunch;
+    const fromTimes = workHours(row.start_time, row.end_time, lunch);
+    const base = row.base_hours || "8";
+    const hours = fromTimes ?? Math.max(0, (row.actual_hours.trim() === "" ? Number(base) : Number(row.actual_hours)) + (lunch ? 1 : -1));
+    const patch: Partial<RowDraft> = { lunch, base_hours: base, actual_hours: String(hours), overtime_hours: overtimeFromHours(String(hours), base) };
+    updateRow(date, patch);
+    await saveRow(date, patch);
   }
 
   function handlePersonChange(date: string, name: string) {
@@ -273,7 +308,7 @@ export default function DailyLogTable({
     // كافية تحفظ الصف من غير شخص، عشان تقدر تدخل الساعات مرة واحدة وتسمع
     // في الشيت التاني قبل ما تحدد السواق/المقاول وسعره.
     const hasNote = mode === "hours" && (row.note.trim().length > 0 || row.site_name.trim().length > 0);
-    const hasHours = mode === "hours" && row.actual_hours.trim() !== "";
+    const hasHours = mode === "hours" && (row.actual_hours.trim() !== "" || !!row.start_time || !!row.end_time);
     const hasContent =
       mode === "hours"
         ? Boolean(row.person_name && (row.day_rate || row.is_paid_leave)) || hasNote || hasHours || row.is_day_off
@@ -323,6 +358,9 @@ export default function DailyLogTable({
       note: row.note.trim() || null,
       site_name: row.site_name.trim() || null,
       overtime_rate: overtimeRateOrNull(row),
+      start_time: row.start_time || null,
+      end_time: row.end_time || null,
+      lunch: row.lunch,
     })
       .catch(async (err) => {
         updateRow(date, { saving: false });
@@ -334,6 +372,10 @@ export default function DailyLogTable({
       });
     if (!saved) return;
     updateRow(date, { id: saved.id, person_name: saved.person_name, day_value: saved.day_value, saving: false });
+    if (saved.start_time && saved.end_time) {
+      const actual = saved.actual_hours?.toString() ?? "";
+      updateRow(date, { actual_hours: actual, overtime_hours: overtimeFromHours(actual, saved.base_hours?.toString() ?? "8") });
+    }
     onChanged?.();
   }
 
@@ -374,6 +416,9 @@ export default function DailyLogTable({
       overtime_rate: "",
       base_hours: "",
       is_paid_leave: false,
+      start_time: "",
+      end_time: "",
+      lunch: false,
     };
     updateRow(date, cleared);
     await saveRow(date, cleared);
@@ -425,6 +470,7 @@ export default function DailyLogTable({
       // في شيت السركي الساعات ثابتة جاية من المقاول — التعبئة السريعة هنا
       // بتحدد بس الاسم والسعر، ومسيبتش الساعات المتزامنة زي ما هي.
       const preserveHours = role !== MASTER_ROLE;
+      const bulkTimes = !preserveHours && workHours(bulkStart, bulkEnd, false) != null;
       await dailyLogsApi.upsert({
         equipment_id: equipmentId,
         date,
@@ -441,6 +487,9 @@ export default function DailyLogTable({
         note: rows[date]?.note.trim() || null,
         site_name: (role === MASTER_ROLE && bulkSite.trim()) || existing?.site_name.trim() || null,
         overtime_rate: existing ? overtimeRateOrNull(existing) : null,
+        start_time: preserveHours ? existing?.start_time || null : bulkTimes ? bulkStart : null,
+        end_time: preserveHours ? existing?.end_time || null : bulkTimes ? bulkEnd : null,
+        lunch: preserveHours ? !!existing?.lunch : false,
       });
     }
 
@@ -500,6 +549,9 @@ export default function DailyLogTable({
           note: row.note.trim() || null,
           site_name: row.site_name.trim() || null,
           overtime_rate: overtimeRateOrNull(row),
+          start_time: row.start_time || null,
+          end_time: row.end_time || null,
+          lunch: row.lunch,
         });
       }
       for (const log of counterpartSnapshot) await restoreDailyLog(log);
@@ -566,7 +618,7 @@ export default function DailyLogTable({
     for (const date of targetDates) {
       const row = rows[date];
       const base = Number(row.base_hours) || 0;
-      const patch: Partial<RowDraft> = { actual_hours: String(base + overtime), overtime_hours: String(overtime) };
+      const patch: Partial<RowDraft> = { actual_hours: String(base + overtime), overtime_hours: String(overtime), start_time: "", end_time: "" };
       if (overtimeRateValue.trim()) patch.overtime_rate = overtimeRateValue.trim();
       updateRow(date, patch);
       await saveRow(date, patch);
@@ -592,6 +644,9 @@ export default function DailyLogTable({
           note: row.note.trim() || null,
           site_name: row.site_name.trim() || null,
           overtime_rate: overtimeRateOrNull(row),
+          start_time: row.start_time || null,
+          end_time: row.end_time || null,
+          lunch: row.lunch,
         });
         if (counterpart) await restoreDailyLog(counterpart);
       }
@@ -630,7 +685,24 @@ export default function DailyLogTable({
         return [{ base, actual: row.actual_hours.trim() === "" ? base : Number(row.actual_hours) || 0 }];
       })
     );
-    return { fullDays, partialGroups, net };
+    let totalHours = 0;
+    let overtimeHours = 0;
+    let shortHours = 0;
+    let lunchDays = 0;
+    for (const date of dates) {
+      const row = rows[date];
+      if (!row?.id || row.is_day_off || row.is_paid_leave) continue;
+      const base = Number(row.base_hours) || 0;
+      const actual = row.actual_hours.trim() === "" ? base : Number(row.actual_hours) || 0;
+      totalHours += actual;
+      if (base > 0) {
+        overtimeHours += Math.max(0, actual - base);
+        shortHours += Math.max(0, base - actual);
+      }
+      if (row.lunch) lunchDays++;
+    }
+    const round = (v: number) => Math.round(v * 100) / 100;
+    return { fullDays, partialGroups, net, totalHours: round(totalHours), overtimeHours: round(overtimeHours), shortHours: round(shortHours), lunchDays };
   }, [rows, dates]);
 
   if (loading) {
@@ -743,6 +815,18 @@ export default function DailyLogTable({
               </div>
             )}
             {role === MASTER_ROLE && (
+              <>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">من (اختياري)</label>
+                  <input type="time" value={bulkStart} onChange={(e) => setBulkStart(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-slate-400 mb-1">إلى</label>
+                  <input type="time" value={bulkEnd} onChange={(e) => setBulkEnd(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+                </div>
+              </>
+            )}
+            {role === MASTER_ROLE && (
               <div>
                 <label className="block text-[11px] text-slate-400 mb-1">الساعات الأساسية</label>
                 <input
@@ -832,15 +916,17 @@ export default function DailyLogTable({
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="serki-table w-full text-sm">
           <thead>
-            <tr className="text-slate-400 border-b border-slate-100">
+            <tr className="text-slate-600">
               <th className="text-start font-semibold py-2 whitespace-nowrap">اليوم</th>
               <th className="text-start font-semibold py-2 min-w-[140px]">الاسم</th>
               <th className="text-start font-semibold py-2 min-w-[120px]">الموقع</th>
               {mode === "hours" ? (
                 <>
-                  <th className="text-start font-semibold py-2">الساعات الفعلية</th>
+                  <th className="text-start font-semibold py-2">من</th>
+                  <th className="text-start font-semibold py-2">إلى</th>
+                  <th className="text-start font-semibold py-2 whitespace-nowrap">عدد الساعات</th>
                   <th className="text-start font-semibold py-2">أوفر تايم</th>
                   <th className="text-start font-semibold py-2 whitespace-nowrap">سعر ساعة الأوفر</th>
                   <th className="text-start font-semibold py-2">الساعات الأساسية</th>
@@ -876,7 +962,7 @@ export default function DailyLogTable({
                 <tr
                   key={date}
                   className={[
-                    "border-b border-slate-50 last:border-0",
+                    weekdayLabel(date) === "جمعة" ? "friday" : "",
                     row.is_day_off ? "bg-rose-50" : row.id ? "bg-white" : "bg-slate-50/40",
                   ].join(" ")}
                 >
@@ -896,7 +982,21 @@ export default function DailyLogTable({
                       <span className="inline-block w-2 h-2 rounded-full bg-rose-500 align-middle me-1.5" title="الساعات مش متطابقة بين السركي والمقاول" />
                     )}
                     {dayNum}
-                    <span className="text-xs text-slate-400"> ({weekdayLabel(date)})</span>
+                    <span className="text-xs text-slate-500"> ({weekdayLabel(date)})</span>
+                    {mode === "hours" && !row.is_day_off && (role === MASTER_ROLE || row.lunch) && (
+                      <button
+                        type="button"
+                        onClick={() => toggleLunch(date)}
+                        disabled={role !== MASTER_ROLE}
+                        title={row.lunch ? "اشتغل ساعة الغدا (ساعة زيادة) — دوس عشان تلغيها" : "دوس لو اشتغل ساعة الغدا — بتتحسب ساعة زيادة"}
+                        className={[
+                          "ms-1.5 rounded px-1 py-px text-[10px] font-bold border",
+                          row.lunch ? "bg-amber-500 text-white border-amber-500" : "no-print bg-white text-slate-400 border-slate-300 hover:text-amber-700 hover:border-amber-400",
+                        ].join(" ")}
+                      >
+                        {row.lunch ? "+ ساعة غدا" : "ساعة الغدا"}
+                      </button>
+                    )}
                     {row.is_day_off && (
                       <span className="print-only">{row.is_paid_leave ? "مشتغلش (مدفوعة)" : "مشتغلش"}</span>
                     )}
@@ -960,6 +1060,19 @@ export default function DailyLogTable({
                   </td>
                   {mode === "hours" ? (
                     <>
+                      {(["start_time", "end_time"] as const).map((field) => (
+                        <td key={field} className="py-1.5">
+                          <input
+                            type="time"
+                            value={row[field]}
+                            onChange={(e) => handleTimeChange(date, { [field]: e.target.value })}
+                            onBlur={() => saveRow(date)}
+                            disabled={role !== MASTER_ROLE || row.is_day_off}
+                            title={role !== MASTER_ROLE ? "المواعيد بتتسجل من شيت المقاول" : undefined}
+                            className="w-28 rounded-lg border border-slate-200 px-1.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-500"
+                          />
+                        </td>
+                      ))}
                       <td className="py-1.5">
                         <input
                           type="number"
@@ -968,9 +1081,9 @@ export default function DailyLogTable({
                           value={row.actual_hours}
                           onChange={(e) => handleActualHoursChange(date, e.target.value)}
                           onBlur={() => saveRow(date)}
-                          disabled={role !== MASTER_ROLE || row.is_day_off}
-                          title={role !== MASTER_ROLE ? "الساعات بتتسجل من شيت المقاول" : row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : undefined}
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
+                          disabled={role !== MASTER_ROLE || row.is_day_off || workHours(row.start_time, row.end_time, row.lunch) != null}
+                          title={role !== MASTER_ROLE ? "الساعات بتتسجل من شيت المقاول" : row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : row.start_time ? "محسوبة من «من – إلى»" : undefined}
+                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-600"
                         />
                       </td>
                       <td className="py-1.5">
@@ -982,7 +1095,7 @@ export default function DailyLogTable({
                           value={row.overtime_hours}
                           onChange={(e) => handleOvertimeChange(date, e.target.value)}
                           onBlur={() => saveRow(date)}
-                          disabled={row.is_paid_leave || role !== MASTER_ROLE || row.is_day_off}
+                          disabled={row.is_paid_leave || role !== MASTER_ROLE || row.is_day_off || workHours(row.start_time, row.end_time, row.lunch) != null}
                           title={role !== MASTER_ROLE ? "الساعات بتتسجل من شيت المقاول" : row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : undefined}
                           className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
                         />
@@ -1097,14 +1210,14 @@ export default function DailyLogTable({
                 <td colSpan={3} className="pt-3 text-sm font-bold text-slate-700">
                   إجمالي الأوفر تايم
                 </td>
-                <td colSpan={role === "driver" ? 6 : 5} className="pt-3 text-sm font-bold text-slate-600">
+                <td colSpan={role === "driver" ? 8 : 7} className="pt-3 text-sm font-bold text-slate-600">
                   {monthOvertimeHours} ساعة
                 </td>
               </tr>
             )}
             <tr>
               <td
-                colSpan={mode === "hours" ? (role === "driver" ? 9 : 8) : 5}
+                colSpan={mode === "hours" ? (role === "driver" ? 11 : 10) : 5}
                 className="pt-3 text-sm font-bold text-slate-700"
               >
                 إجمالي الشهر
@@ -1132,6 +1245,24 @@ export default function DailyLogTable({
                 ))}
             </div>
           )}
+          <div className="mt-2 pt-2 border-t border-slate-200 text-slate-700">
+            <div>
+              أوفر تايم: <b>{workDaysSummary.overtimeHours}</b> ساعة
+              {workDaysSummary.shortHours > 0 && (
+                <>
+                  {" "}· ساعات ناقصة (خصم): <b className="text-rose-600">{workDaysSummary.shortHours}</b> ساعة
+                </>
+              )}
+              {workDaysSummary.lunchDays > 0 && (
+                <>
+                  {" "}· اشتغل ساعة الغدا: <b>{workDaysSummary.lunchDays}</b> يوم
+                </>
+              )}
+            </div>
+            <div className="font-bold text-primary-dark">
+              إجمالي ساعات الشهر: {workDaysSummary.totalHours} ساعة = {Math.round((workDaysSummary.totalHours / 8) * 100) / 100} يوم (اليوم ٨ ساعات)
+            </div>
+          </div>
           {workDaysSummary.net && (workDaysSummary.net.deficit > 0 || workDaysSummary.net.overtime > 0) && (
             <div className="mt-2 pt-2 border-t border-slate-200 text-slate-600">
               <div>

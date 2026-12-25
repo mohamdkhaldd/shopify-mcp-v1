@@ -1,5 +1,5 @@
 const { computeDayValue, driverSalaryForEquipment } = require("../calc");
-const { groupTotals, EXPENSE_GROUPS } = require("../expenseGroups");
+const { groupTotals, listGroups } = require("../expenseGroups");
 
 // الجداول: ملخص معدة شهر بشهر (الإيراد موقع/سوق، المصروفات بالـ ٦ أنواع،
 // صافي الربح)، وجدول الشريك (نصيبه من كل معدة كل شهر).
@@ -25,10 +25,10 @@ module.exports = function register(db, ipcMain, shared) {
     return { month: m, site, market, income, groups: Object.fromEntries(groups.map((g) => [g.key, g.amount])), expenses: total, net, commission, netWith: net + commission };
   }
   const totalsOf = (rows) => {
-    const t = { site: 0, market: 0, income: 0, expenses: 0, net: 0, commission: 0, netWith: 0, groups: Object.fromEntries(EXPENSE_GROUPS.map((g) => [g.key, 0])) };
+    const t = { site: 0, market: 0, income: 0, expenses: 0, net: 0, commission: 0, netWith: 0, groups: Object.fromEntries(listGroups(db).map((g) => [g.key, 0])) };
     for (const r of rows) {
       for (const k of ["site", "market", "income", "expenses", "net", "commission", "netWith"]) t[k] += r[k];
-      for (const g of EXPENSE_GROUPS) t.groups[g.key] += r.groups[g.key];
+      for (const g of listGroups(db)) t.groups[g.key] += r.groups[g.key];
     }
     return t;
   };
@@ -41,7 +41,7 @@ module.exports = function register(db, ipcMain, shared) {
     const shares = db
       .prepare("SELECT p.id, p.name, eps.percentage FROM equipment_partner_shares eps JOIN partners p ON p.id = eps.partner_id WHERE eps.equipment_id = ? ORDER BY COALESCE(p.sort_order, 999999), p.name")
       .all(eid);
-    return { equipment, groups: EXPENSE_GROUPS, rows, totals: totalsOf(rows), shares };
+    return { equipment, groups: listGroups(db), rows, totals: totalsOf(rows), shares };
   }
 
   ipcMain.handle("tables:equipment", (_e, { equipment_id, months }) => equipmentTable(equipment_id, months));

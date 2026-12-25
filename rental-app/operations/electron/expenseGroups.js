@@ -1,15 +1,22 @@
-// أنواع المصروفات العامة (ثابتة)، وتحت كل واحد البنود اللي بتكتبها انت من
-// الإعدادات (زي تحت الصيانة الدورية: زيت، فلاتر…). مرتب السائق بيتحسب لوحده
-// تحت «سائق».
-const EXPENSE_GROUPS = [
-  { key: "admin", label: "مصاريف إدارية" },
-  { key: "driver", label: "سائق" },
-  { key: "breakdown", label: "أعطال" },
-  { key: "petty", label: "نثريات" },
-  { key: "maintenance", label: "صيانة دورية" },
-  { key: "development", label: "تطوير" },
+// أنواع المصروفات العامة: انت بتكتب اسم النوع وتختار لونه من الإعدادات، وتحت
+// كل نوع البنود اللي بتكتبها. دول الأنواع اللي البرنامج بيبدأ بيهم. «سائق»
+// (مرتب السواق بيتحسب تحته) و«نثريات» (البند اللي مالوش نوع) مبيتمسحوش.
+const DEFAULT_GROUPS = [
+  { key: "admin", label: "مصاريف إدارية", color: "#2563eb" },
+  { key: "driver", label: "سائق", color: "#d97706" },
+  { key: "breakdown", label: "أعطال", color: "#e11d48" },
+  { key: "petty", label: "نثريات", color: "#9333ea" },
+  { key: "maintenance", label: "صيانة دورية", color: "#16a34a" },
+  { key: "development", label: "تطوير", color: "#0284c7" },
 ];
-const GROUP_KEYS = EXPENSE_GROUPS.map((g) => g.key);
+const FIXED_KEYS = ["driver", "petty"];
+
+function seedGroups(db) {
+  if (db.prepare("SELECT COUNT(*) AS n FROM expense_groups").get().n) return;
+  const add = db.prepare("INSERT INTO expense_groups (key, label, color, sort) VALUES (?, ?, ?, ?)");
+  DEFAULT_GROUPS.forEach((g, i) => add.run(g.key, g.label, g.color, i));
+}
+const listGroups = (db) => db.prepare("SELECT key, label, color FROM expense_groups ORDER BY sort, id").all();
 
 // أول مرة: بنخمّن النوع العام من اسم البند — وانت تغيّره من الإعدادات.
 function guessGroup(name) {
@@ -22,10 +29,12 @@ function guessGroup(name) {
   return "petty";
 }
 
-// مصروفات معدة في شهر متقسمة على الـ ٦ أنواع (+ الإجمالي = المصروفات الكلية).
+// مصروفات معدة في شهر متقسمة على الأنواع (+ الإجمالي = المصروفات الكلية).
 function groupTotals(db, equipmentId, month, driverSalary) {
-  const totals = Object.fromEntries(GROUP_KEYS.map((k) => [k, 0]));
-  const subs = Object.fromEntries(GROUP_KEYS.map((k) => [k, new Map()]));
+  const list = listGroups(db);
+  const keys = list.map((g) => g.key);
+  const totals = Object.fromEntries(keys.map((k) => [k, 0]));
+  const subs = Object.fromEntries(keys.map((k) => [k, new Map()]));
   for (const r of db
     .prepare(
       `SELECT COALESCE(ec.grp, 'petty') AS grp, COALESCE(ec.name, 'مصروفات تانية') AS name, SUM(me.amount) AS amount
@@ -33,22 +42,16 @@ function groupTotals(db, equipmentId, month, driverSalary) {
        WHERE me.equipment_id = ? AND me.month = ? GROUP BY 1, 2`
     )
     .all(equipmentId, month)) {
-    const g = GROUP_KEYS.includes(r.grp) ? r.grp : "petty";
+    const g = keys.includes(r.grp) ? r.grp : "petty";
     totals[g] += r.amount;
     subs[g].set(r.name, (subs[g].get(r.name) ?? 0) + r.amount);
-  }
-  for (const x of require("./calc").tempPartnerShares(db, equipmentId, month)) {
-    if (!x.stake || !x.share) continue;
-    totals.admin += x.share;
-    const label = `شراكة مؤقتة — ${x.tp.name} (${x.tp.pct}%)`;
-    subs.admin.set(label, (subs.admin.get(label) ?? 0) + x.share);
   }
   if (driverSalary) {
     totals.driver += driverSalary;
     subs.driver.set("مرتب السائق", (subs.driver.get("مرتب السائق") ?? 0) + driverSalary);
   }
-  const groups = EXPENSE_GROUPS.map((g) => ({ ...g, amount: totals[g.key], items: [...subs[g.key]].map(([label, amount]) => ({ label, amount })) }));
+  const groups = list.map((g) => ({ ...g, amount: totals[g.key], items: [...subs[g.key]].map(([label, amount]) => ({ label, amount })) }));
   return { groups, total: groups.reduce((s, g) => s + g.amount, 0) };
 }
 
-module.exports = { EXPENSE_GROUPS, GROUP_KEYS, guessGroup, groupTotals };
+module.exports = { DEFAULT_GROUPS, FIXED_KEYS, seedGroups, listGroups, guessGroup, groupTotals };

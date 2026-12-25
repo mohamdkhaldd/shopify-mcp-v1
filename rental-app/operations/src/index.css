@@ -409,3 +409,30 @@ tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="backgroun
   color: #dc2626 !important;
   font-weight: 700;
 }
+
+/* جدول السركي: خطوط واضحة بين كل الخانات، والجمعة متظللة (بداية ونهاية الأسبوع) */
+.serki-table {
+  border-collapse: collapse;
+}
+.serki-table th,
+.serki-table td {
+  border: 1px solid #94a3b8;
+  padding-inline: 6px;
+}
+.serki-table thead th {
+  background: #e2e8f0;
+}
+.serki-table tbody tr.friday td {
+  background: #fde68a;
+}
+.serki-table tfoot td {
+  border: 0;
+}
+@media print {
+  .serki-table th,
+  .serki-table tbody td {
+    border: 1px solid #475569;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

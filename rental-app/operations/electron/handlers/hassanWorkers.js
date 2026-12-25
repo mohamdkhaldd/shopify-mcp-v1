@@ -10,21 +10,23 @@ module.exports = function register(db, ipcMain, shared) {
     db.prepare("SELECT * FROM hassan_workers WHERE active = 1 ORDER BY name").all()
   );
   const rateOrNull = (v) => (v === "" || v == null || !(Number(v) > 0) ? null : Number(v));
-  ipcMain.handle("hassanWorkers:create", (_e, { name, job, monthly_salary, start_month, day_rate, leave_rate }) => {
+  ipcMain.handle("hassanWorkers:create", (_e, { name, job, monthly_salary, start_month, day_rate, leave_rate, allowance, allowance_note }) => {
     const trimmed = (name ?? "").trim();
     if (!trimmed) throw new Error("لازم اسم العامل");
     const info = db
-      .prepare("INSERT INTO hassan_workers (name, job, monthly_salary, start_month, day_rate, leave_rate) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(trimmed, job?.trim() || null, Number(monthly_salary) || 0, start_month, rateOrNull(day_rate), rateOrNull(leave_rate));
+      .prepare("INSERT INTO hassan_workers (name, job, monthly_salary, start_month, day_rate, leave_rate, allowance, allowance_note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(trimmed, job?.trim() || null, Number(monthly_salary) || 0, start_month, rateOrNull(day_rate), rateOrNull(leave_rate), rateOrNull(allowance) ?? 0, allowance_note?.trim() || null);
     return db.prepare("SELECT * FROM hassan_workers WHERE id = ?").get(info.lastInsertRowid);
   });
-  ipcMain.handle("hassanWorkers:update", (_e, { id, name, job, monthly_salary, day_rate, leave_rate }) => {
-    db.prepare("UPDATE hassan_workers SET name = ?, job = ?, monthly_salary = ?, day_rate = ?, leave_rate = ? WHERE id = ?").run(
+  ipcMain.handle("hassanWorkers:update", (_e, { id, name, job, monthly_salary, day_rate, leave_rate, allowance, allowance_note }) => {
+    db.prepare("UPDATE hassan_workers SET name = ?, job = ?, monthly_salary = ?, day_rate = ?, leave_rate = ?, allowance = ?, allowance_note = ? WHERE id = ?").run(
       (name ?? "").trim(),
       job?.trim() || null,
       Number(monthly_salary) || 0,
       rateOrNull(day_rate),
       rateOrNull(leave_rate),
+      rateOrNull(allowance) ?? 0,
+      allowance_note?.trim() || null,
       id
     );
     return db.prepare("SELECT * FROM hassan_workers WHERE id = ?").get(id);
@@ -119,11 +121,14 @@ module.exports = function register(db, ipcMain, shared) {
       // متكتبتش = نفس اليومية)، والإجازة غير المدفوعة والغياب ملهمش فلوس.
       const daily = w.day_rate != null && w.day_rate > 0;
       const leaveRate = w.leave_rate != null && w.leave_rate > 0 ? w.leave_rate : w.day_rate;
-      const salary = daily
+      const base = daily
         ? daysWorked * w.day_rate + paidLeaveDays * leaveRate
         : w.active || w.start_month <= month
           ? w.monthly_salary
           : 0;
+      // البدل (مواصلات…) فوق المرتب، طالما ليه مرتب الشهر ده
+      const allowance = base > 0 ? w.allowance || 0 : 0;
+      const salary = base + allowance;
       const net = salary + bonuses - deductions;
       const paid = payments + advances;
       return {
@@ -132,6 +137,8 @@ module.exports = function register(db, ipcMain, shared) {
         job: w.job,
         active: !!w.active,
         monthly_salary: salary,
+        allowance,
+        allowance_note: w.allowance_note,
         daily,
         day_rate: w.day_rate,
         leave_rate: daily ? leaveRate : null,

@@ -1,4 +1,4 @@
-const { computeDayValue } = require("../calc");
+const { computeDayValue, workHours } = require("../calc");
 
 // السركي اليومي والورديات
 module.exports = function register(db, ipcMain, shared) {
@@ -16,8 +16,8 @@ module.exports = function register(db, ipcMain, shared) {
 
   const OTHER_HOURS_ROLE = { driver: "contractor", contractor: "driver" };
 
-  const UPSERT_DAILY_LOG_SQL = `INSERT INTO daily_logs (equipment_id, date, role, shift_label, person_name, actual_hours, base_hours, day_rate, is_paid_leave, is_day_off, fixed_value, hassan_commission, note, site_name, overtime_rate)
-       VALUES (@equipment_id, @date, @role, @shift_label, @person_name, @actual_hours, @base_hours, @day_rate, @is_paid_leave, @is_day_off, @fixed_value, @hassan_commission, @note, @site_name, @overtime_rate)
+  const UPSERT_DAILY_LOG_SQL = `INSERT INTO daily_logs (equipment_id, date, role, shift_label, person_name, actual_hours, base_hours, day_rate, is_paid_leave, is_day_off, fixed_value, hassan_commission, note, site_name, overtime_rate, start_time, end_time, lunch)
+       VALUES (@equipment_id, @date, @role, @shift_label, @person_name, @actual_hours, @base_hours, @day_rate, @is_paid_leave, @is_day_off, @fixed_value, @hassan_commission, @note, @site_name, @overtime_rate, @start_time, @end_time, @lunch)
        ON CONFLICT(equipment_id, date, role, shift_label) DO UPDATE SET
          person_name = excluded.person_name,
          actual_hours = excluded.actual_hours,
@@ -29,7 +29,10 @@ module.exports = function register(db, ipcMain, shared) {
          hassan_commission = excluded.hassan_commission,
          note = excluded.note,
          site_name = excluded.site_name,
-         overtime_rate = excluded.overtime_rate`;
+         overtime_rate = excluded.overtime_rate,
+         start_time = excluded.start_time,
+         end_time = excluded.end_time,
+         lunch = excluded.lunch`;
 
   function findDailyLog(db, equipmentId, date, role, shiftLabel) {
     return db
@@ -67,6 +70,9 @@ module.exports = function register(db, ipcMain, shared) {
       note: contractorLog.note ?? null,
       site_name: contractorLog.site_name ?? null,
       overtime_rate: isDayOff ? null : existing?.overtime_rate ?? null,
+      start_time: isDayOff ? null : contractorLog.start_time ?? null,
+      end_time: isDayOff ? null : contractorLog.end_time ?? null,
+      lunch: isDayOff ? 0 : contractorLog.lunch ? 1 : 0,
     });
   }
 
@@ -91,6 +97,9 @@ module.exports = function register(db, ipcMain, shared) {
       note: log.note ?? null,
       site_name: log.site_name?.trim() || null,
       overtime_rate: log.overtime_rate ?? null,
+      start_time: log.start_time || null,
+      end_time: log.end_time || null,
+      lunch: log.lunch ? 1 : 0,
     };
     // صف السركي مبيقدرش يغيّر الحاجات المشتركة مع المقاول — لو فيه صف مقاول
     // لنفس اليوم، الساعات/البيان/الموقع/علامة "مشتغلش" بتتاخد منه هو.
@@ -102,6 +111,9 @@ module.exports = function register(db, ipcMain, shared) {
         params.note = master.note;
         params.site_name = master.site_name;
         params.is_day_off = master.is_day_off ? 1 : 0;
+        params.start_time = master.start_time;
+        params.end_time = master.end_time;
+        params.lunch = master.lunch ? 1 : 0;
       }
     }
     // "مدفوعة" معناها بس في شيت السركي (مين السواق اللي هياخد اليوم).
@@ -111,7 +123,16 @@ module.exports = function register(db, ipcMain, shared) {
       params.overtime_rate = null;
       params.actual_hours = null;
       params.base_hours = null;
+      params.start_time = null;
+      params.end_time = null;
+      params.lunch = 0;
       if (!params.is_paid_leave) params.person_name = "";
+    }
+    // «من – إلى» متكتبين: الساعات بتتحسب منهم
+    const hours = workHours(params.start_time, params.end_time, params.lunch);
+    if (hours != null) {
+      params.actual_hours = hours;
+      params.base_hours = params.base_hours ?? 8;
     }
     db.prepare(UPSERT_DAILY_LOG_SQL).run(params);
     if (log.role === "contractor") mirrorContractorToDriver(db, params);
@@ -263,6 +284,9 @@ module.exports = function register(db, ipcMain, shared) {
             note: src.note,
             site_name: existing?.site_name ?? null,
             overtime_rate: src.is_day_off ? null : existing?.overtime_rate ?? null,
+            start_time: src.start_time ?? null,
+            end_time: src.end_time ?? null,
+            lunch: src.lunch ? 1 : 0,
           };
           db.prepare(UPSERT_DAILY_LOG_SQL).run(params);
           mirrorContractorToDriver(db, params);

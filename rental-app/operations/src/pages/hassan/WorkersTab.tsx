@@ -346,6 +346,10 @@ export default function WorkersTab({ month }: { month: string }) {
   const [newSalary, setNewSalary] = useState("");
   const [newDayRate, setNewDayRate] = useState("");
   const [newLeaveRate, setNewLeaveRate] = useState("");
+  const [newAllowance, setNewAllowance] = useState("");
+  const [newAllowanceNote, setNewAllowanceNote] = useState("");
+  const [editAllowance, setEditAllowance] = useState("");
+  const [editAllowanceNote, setEditAllowanceNote] = useState("");
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
@@ -372,7 +376,11 @@ export default function WorkersTab({ month }: { month: string }) {
       start_month: month,
       day_rate: newDayRate ? Number(newDayRate) : null,
       leave_rate: newLeaveRate ? Number(newLeaveRate) : null,
+      allowance: Number(newAllowance) || 0,
+      allowance_note: newAllowanceNote || null,
     });
+    setNewAllowance("");
+    setNewAllowanceNote("");
     setNewName("");
     setNewJob("");
     setNewSalary("");
@@ -388,6 +396,8 @@ export default function WorkersTab({ month }: { month: string }) {
     setEditSalary(String(w.monthly_salary));
     setEditDayRate(w.day_rate ? String(w.day_rate) : "");
     setEditLeaveRate(w.leave_rate ? String(w.leave_rate) : "");
+    setEditAllowance(w.allowance ? String(w.allowance) : "");
+    setEditAllowanceNote(w.allowance_note ?? "");
   }
 
   async function saveEdit() {
@@ -399,6 +409,8 @@ export default function WorkersTab({ month }: { month: string }) {
       monthly_salary: Number(editSalary) || 0,
       day_rate: editDayRate ? Number(editDayRate) : null,
       leave_rate: editLeaveRate ? Number(editLeaveRate) : null,
+      allowance: Number(editAllowance) || 0,
+      allowance_note: editAllowanceNote || null,
     });
     setEditingId(null);
     refresh();
@@ -470,6 +482,11 @@ export default function WorkersTab({ month }: { month: string }) {
                       <td className="py-2 text-slate-500">{r.job ?? "—"}</td>
                       <td className="py-2 text-slate-600">
                         {formatEGP(r.monthly_salary)}
+                        {(r.allowance ?? 0) > 0 && (
+                          <span className="block text-[11px] text-emerald-700">
+                            منه بدل {r.allowance_note ?? ""} {formatEGP(r.allowance!)}
+                          </span>
+                        )}
                         {r.daily && (
                           <span className="block text-[11px] text-slate-400">
                             {r.days_worked} يوم شغل{r.paid_leave_days ? ` + ${r.paid_leave_days} إجازة مدفوعة` : ""}
@@ -562,6 +579,14 @@ export default function WorkersTab({ month }: { month: string }) {
               className="w-28 rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
             />
           </div>
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">بدل شهري فوق المرتب</label>
+            <input type="number" min="0" step="any" value={newAllowance} onChange={(e) => setNewAllowance(e.target.value)} placeholder="اختياري" className="w-28 rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+          </div>
+          <div>
+            <label className="block text-xs text-slate-400 mb-1">بدل إيه</label>
+            <input value={newAllowanceNote} onChange={(e) => setNewAllowanceNote(e.target.value)} placeholder="مواصلات" className="w-28 rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+          </div>
           <button
             type="submit"
             disabled={!newName.trim()}
@@ -631,6 +656,8 @@ export default function WorkersTab({ month }: { month: string }) {
                       />
                     </td>
                     <td className="py-1.5 whitespace-nowrap">
+                      <input type="number" min="0" step="any" value={editAllowance} onChange={(e) => setEditAllowance(e.target.value)} placeholder="بدل" title="بدل شهري" className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm me-1" />
+                      <input value={editAllowanceNote} onChange={(e) => setEditAllowanceNote(e.target.value)} placeholder="بدل إيه" className="w-24 rounded-lg border border-slate-200 px-2 py-1 text-sm me-2" />
                       <button onClick={saveEdit} className="text-xs text-primary font-semibold me-3">
                         حفظ
                       </button>

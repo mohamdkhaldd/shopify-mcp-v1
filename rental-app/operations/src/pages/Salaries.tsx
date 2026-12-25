@@ -6,6 +6,7 @@ import Icon from "../components/Icon";
 import PrintButton from "../components/PrintButton";
 import { PrintSignoff } from "../components/PrintSignoff";
 import { useBrand } from "../brand";
+import DriverAttendanceSheet from "./salaries/DriverAttendanceSheet";
 import { employeeAdvancesApi, employeeBonusesApi, employeeDeductionsApi, payrollApi, salaryPaymentsApi } from "../api/client";
 import { PaymentMethod, PayrollDetail, PayrollRow } from "../api/types";
 import { currentMonthKey, monthLabel } from "../utils/months";
@@ -198,6 +199,12 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
               <div className="font-extrabold text-white">{formatEGP(detail.takenTotal)}</div>
             </div>
           </div>
+
+          {(detail.allowance ?? 0) > 0 && (
+            <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm text-slate-700">
+              المرتب ده منه بدل{detail.allowanceNote ? ` (${detail.allowanceNote})` : ""}: <b>{formatEGP(detail.allowance!)}</b>
+            </div>
+          )}
 
           <div className="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3 mb-4">
             <div>
@@ -466,6 +473,8 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
             </form>
           </div>
 
+          <DriverAttendanceSheet employeeId={row.id} month={month} />
+
           <PrintSignoff />
         </div>
       </td>
@@ -587,6 +596,7 @@ export default function Salaries() {
           </table>
         )}
       </div>
+      {expandedId == null && <DriverAttendanceSheet month={month} />}
     </div>
   );
 }

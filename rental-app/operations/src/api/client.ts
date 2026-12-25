@@ -424,7 +424,15 @@ export const payrollApi = {
   summary: (month: string): Promise<PayrollRow[]> => invoke("payroll:summary", { month }),
   detail: (employee_id: number, month: string): Promise<PayrollDetail> =>
     invoke("payroll:detail", { employee_id, month }),
+  attendance: (month: string): Promise<DriverAttendance[]> => invoke("payroll:attendance", { month }),
 };
+
+export interface DriverAttendance {
+  id: number;
+  name: string;
+  days: { date: string; status: "worked" | "leave" | "off" | "absent" | null; hours: number; equipment: string }[];
+  totals: { worked: number; leave: number; off: number; absent: number; hours: number; overtime: number };
+}
 
 export const salaryPaymentsApi = {
   list: (employee_id: number, month: string): Promise<SalaryPayment[]> =>
@@ -517,6 +525,8 @@ export const hassanApi = {
     start_month: string;
     day_rate: number | null;
     leave_rate: number | null;
+    allowance?: number;
+    allowance_note?: string | null;
   }): Promise<HassanWorker> =>
     invoke("hassanWorkers:create", worker),
   workerUpdate: (worker: {
@@ -526,6 +536,8 @@ export const hassanApi = {
     monthly_salary: number;
     day_rate: number | null;
     leave_rate: number | null;
+    allowance?: number;
+    allowance_note?: string | null;
   }): Promise<HassanWorker> =>
     invoke("hassanWorkers:update", worker),
   workerRemove: (id: number): Promise<void> => invoke("hassanWorkers:delete", { id }),

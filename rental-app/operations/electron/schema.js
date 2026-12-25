@@ -1059,6 +1059,64 @@ function setupDatabase(db, { seed = true } = {}) {
     }
   }
 
+  // ===== تحديث: السركي من/إلى، البدلات، بنود المصروفات، العقود، تفاصيل المعدة، الصيانة =====
+  const addColumn = (table, column, def) => {
+    if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${def}`);
+  };
+  addColumn("daily_logs", "start_time", "TEXT");
+  addColumn("daily_logs", "end_time", "TEXT");
+  addColumn("daily_logs", "lunch", "INTEGER NOT NULL DEFAULT 0");
+  for (const t of ["employees", "hassan_workers"]) {
+    addColumn(t, "allowance", "REAL NOT NULL DEFAULT 0");
+    addColumn(t, "allowance_note", "TEXT");
+  }
+  addColumn("employee_rate_history", "allowance", "REAL NOT NULL DEFAULT 0");
+  addColumn("hassan_installments", "kind", "TEXT"); // NULL = قسط، charity = صدقة ثابتة
+  addColumn("hassan_gold", "currency", "TEXT"); // NULL = دهب، EGP/USD/EUR/SAR = دين فلوس
+  addColumn("hassan_transfers", "for_month", "TEXT");
+  db.exec(`CREATE TABLE IF NOT EXISTS expense_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT NOT NULL UNIQUE,
+    label TEXT NOT NULL,
+    color TEXT NOT NULL,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS contracts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    kind TEXT,
+    end_date TEXT,
+    note TEXT,
+    created_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS contract_pages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    contract_id INTEGER NOT NULL REFERENCES contracts(id) ON DELETE CASCADE,
+    image TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS equipment_details (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    value TEXT,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS maintenance_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    sort INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS maintenance_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    equipment_id INTEGER NOT NULL REFERENCES equipment(id) ON DELETE CASCADE,
+    item_id INTEGER NOT NULL REFERENCES maintenance_items(id) ON DELETE CASCADE,
+    month TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 1,
+    note TEXT,
+    UNIQUE (equipment_id, item_id, month)
+  )`);
+  require("./expenseGroups").seedGroups(db);
+
   if (seed) seedIfEmpty(db);
 
   return db;

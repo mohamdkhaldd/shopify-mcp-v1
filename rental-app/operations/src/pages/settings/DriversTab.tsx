@@ -10,6 +10,8 @@ function EditRow({ item, onSaved, onCancel }: { item: Driver; onSaved: () => voi
   const [rate, setRate] = useState(String(item.rate));
   const [fixedSalary, setFixedSalary] = useState(item.fixed_salary);
   const [effectiveMonth, setEffectiveMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [allowance, setAllowance] = useState(item.allowance ? String(item.allowance) : "");
+  const [allowanceNote, setAllowanceNote] = useState(item.allowance_note ?? "");
   const { pushUndo } = useUndo();
 
   async function save(e: FormEvent) {
@@ -17,10 +19,10 @@ function EditRow({ item, onSaved, onCancel }: { item: Driver; onSaved: () => voi
     const trimmed = name.trim();
     const rateValue = Number(rate);
     if (!trimmed || !rateValue) return;
-    const previous = { name: item.name, wage_type: item.wage_type, rate: item.rate, fixed_salary: item.fixed_salary };
+    const previous = { name: item.name, wage_type: item.wage_type, rate: item.rate, fixed_salary: item.fixed_salary, allowance: item.allowance ?? 0, allowance_note: item.allowance_note ?? null };
     await employeesApi.update(
       item.id,
-      { name: trimmed, wage_type: wageType, rate: rateValue, fixed_salary: wageType === "monthly" && fixedSalary },
+      { name: trimmed, wage_type: wageType, rate: rateValue, fixed_salary: wageType === "monthly" && fixedSalary, allowance: Number(allowance) || 0, allowance_note: allowanceNote || null },
       effectiveMonth
     );
     onSaved();
@@ -68,6 +70,14 @@ function EditRow({ item, onSaved, onCancel }: { item: Driver; onSaved: () => voi
           إلغاء
         </button>
       </div>
+      <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-500">
+        بدل شهري فوق المرتب
+        <input type="number" min="0" step="any" value={allowance} onChange={(e) => setAllowance(e.target.value)} placeholder="مثلاً 1000" className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+      </label>
+      <label className="sm:col-span-2 flex items-center gap-2 text-xs text-slate-500">
+        بدل إيه
+        <input value={allowanceNote} onChange={(e) => setAllowanceNote(e.target.value)} placeholder="مواصلات" className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+      </label>
       <label className="sm:col-span-4 flex items-center gap-2 text-xs text-slate-500">
         ساري من شهر
         <input
@@ -99,6 +109,8 @@ export default function DriversTab() {
   const [wageType, setWageType] = useState<WageType>("daily");
   const [rate, setRate] = useState("");
   const [fixedSalary, setFixedSalary] = useState(false);
+  const [allowance, setAllowance] = useState("");
+  const [allowanceNote, setAllowanceNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<number | null>(null);
   const { pushUndo } = useUndo();
@@ -119,7 +131,11 @@ export default function DriversTab() {
       wage_type: wageType,
       rate: rateValue,
       fixed_salary: wageType === "monthly" && fixedSalary,
+      allowance: Number(allowance) || 0,
+      allowance_note: allowanceNote || null,
     });
+    setAllowance("");
+    setAllowanceNote("");
     setName("");
     setRate("");
     setFixedSalary(false);
@@ -137,6 +153,8 @@ export default function DriversTab() {
         wage_type: item.wage_type,
         rate: item.rate,
         fixed_salary: item.fixed_salary,
+        allowance: item.allowance,
+        allowance_note: item.allowance_note,
       });
       await refresh();
     });
@@ -188,6 +206,8 @@ export default function DriversTab() {
             إضافة
           </button>
         </div>
+        <input type="number" min="0" step="any" value={allowance} onChange={(e) => setAllowance(e.target.value)} placeholder="بدل شهري (اختياري)" className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+        <input value={allowanceNote} onChange={(e) => setAllowanceNote(e.target.value)} placeholder="بدل إيه؟ (مواصلات…)" className="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
       </form>
 
       {wageType === "monthly" && (

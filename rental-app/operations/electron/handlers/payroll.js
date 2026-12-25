@@ -37,7 +37,10 @@ module.exports = function register(db, ipcMain, shared) {
     const state = getEmployeeStateForMonth(db, employee_id, month);
 
     if (state.wage_type === "monthly") {
-      const { grossPay, dailyRate } = monthlyEmployeeGrossPay(db, employee, month);
+      const monthly = monthlyEmployeeGrossPay(db, employee, month);
+      const { dailyRate } = monthly;
+      const allowance = monthly.grossPay > 0.005 ? state.allowance : 0;
+      const grossPay = monthly.grossPay + allowance;
       let days = [];
       if (!state.fixed_salary) {
         const logsWithEquipment = db
@@ -66,6 +69,8 @@ module.exports = function register(db, ipcMain, shared) {
         deductions,
         payments,
         grossPay,
+        allowance,
+        allowanceNote: employee.allowance_note,
         advancesTotal,
         bonusesTotal,
         deductionsTotal,
@@ -92,7 +97,8 @@ module.exports = function register(db, ipcMain, shared) {
       day_rate: state.rate,
       day_value: computeDriverWageValue(l, state.rate),
     }));
-    const grossPay = days.reduce((sum, d) => sum + d.day_value, 0);
+    const allowance = days.length ? state.allowance : 0;
+    const grossPay = days.reduce((sum, d) => sum + d.day_value, allowance);
     const netPay = grossPay - advancesTotal - deductionsTotal;
 
     return {
@@ -103,6 +109,8 @@ module.exports = function register(db, ipcMain, shared) {
       deductions,
       payments,
       grossPay,
+      allowance,
+      allowanceNote: employee.allowance_note,
       advancesTotal,
       bonusesTotal,
       deductionsTotal,
@@ -111,6 +119,47 @@ module.exports = function register(db, ipcMain, shared) {
       netPay,
       remaining: netPay - paidTotal,
     };
+  });
+
+  // --- حضور وغياب السواقين من السركي (تلقائي) ---
+  // v: اشتغل، leave: إجازة مدفوعة، off: معدته مشتغلتش، absent: مش متسجل له يوم
+  ipcMain.handle("payroll:attendance", (_e, { month }) => {
+    const logs = db.prepare("SELECT * FROM daily_logs WHERE role = 'driver' AND date LIKE ?").all(`${month}%`);
+    const names = new Map(db.prepare("SELECT id, name FROM equipment").all().map((e) => [e.id, e.name]));
+    const [y, m] = month.split("-").map(Number);
+    const count = new Date(y, m, 0).getDate();
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const rows = [];
+    for (const emp of db.prepare("SELECT * FROM employees ORDER BY COALESCE(sort_order, 999999), name").all()) {
+      const mine = logs.filter((l) => l.person_name === emp.name);
+      if (!mine.length) continue;
+      const equipment = new Set(mine.map((l) => l.equipment_id));
+      const days = [];
+      const totals = { worked: 0, leave: 0, off: 0, absent: 0, hours: 0, overtime: 0 };
+      for (let d = 1; d <= count; d++) {
+        const date = `${month}-${String(d).padStart(2, "0")}`;
+        const list = mine.filter((l) => l.date === date);
+        const worked = list.filter((l) => !l.is_day_off && !l.is_paid_leave);
+        let status = null;
+        let hours = 0;
+        if (worked.length) {
+          status = "worked";
+          for (const l of worked) {
+            const h = l.actual_hours ?? l.base_hours ?? 0;
+            hours += h;
+            totals.overtime += Math.max(0, h - (l.base_hours ?? h));
+          }
+        } else if (list.some((l) => l.is_paid_leave)) status = "leave";
+        else if (logs.some((l) => l.date === date && l.is_day_off && equipment.has(l.equipment_id))) status = "off";
+        else if (date <= today) status = "absent";
+        if (status) totals[status] += 1;
+        totals.hours += hours;
+        days.push({ date, status, hours, equipment: [...new Set(worked.map((l) => names.get(l.equipment_id)))].join("، ") });
+      }
+      rows.push({ id: emp.id, name: emp.name, days, totals });
+    }
+    return rows;
   });
 
   // --- دفع المرتب النهائي: تسجيل إن مبلغ من المرتب اتدفع فعلاً للموظف، بتاريخه

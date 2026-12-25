@@ -33,7 +33,9 @@ module.exports = function makeShared(db) {
       // اشتغل الشهر ده أو ليه/عليه فلوس فيه؟ (القديم اللي مالوش حاجة بيتخفى)
       const active = driverLogsStmt.all(emp.name, `${month}%`).length > 0 || !!(advancesTotal || bonusesTotal || deductionsTotal || paidTotal);
       if (state.wage_type === "monthly") {
-        const { grossPay } = monthlyEmployeeGrossPay(db, emp, month);
+        const base = monthlyEmployeeGrossPay(db, emp, month).grossPay;
+        const allowance = base > 0.005 ? state.allowance : 0;
+        const grossPay = base + allowance;
         const netPay = grossPay - advancesTotal - deductionsTotal;
         return {
           id: emp.id,
@@ -43,6 +45,7 @@ module.exports = function makeShared(db) {
           fixed_salary: state.fixed_salary,
           days_worked: null,
           gross_pay: grossPay,
+          allowance,
           advances_total: advancesTotal,
           bonuses_total: bonusesTotal,
           deductions_total: deductionsTotal,
@@ -54,7 +57,8 @@ module.exports = function makeShared(db) {
         };
       }
       const logs = driverLogsStmt.all(emp.name, `${month}%`);
-      const grossPay = logs.reduce((sum, l) => sum + computeDriverWageValue(l, state.rate), 0);
+      const allowance = logs.length ? state.allowance : 0;
+      const grossPay = logs.reduce((sum, l) => sum + computeDriverWageValue(l, state.rate), allowance);
       const netPay = grossPay - advancesTotal - deductionsTotal;
       return {
         id: emp.id,
@@ -64,6 +68,7 @@ module.exports = function makeShared(db) {
         fixed_salary: state.fixed_salary,
         days_worked: logs.length,
         gross_pay: grossPay,
+        allowance,
         advances_total: advancesTotal,
         bonuses_total: bonusesTotal,
         deductions_total: deductionsTotal,
@@ -181,16 +186,19 @@ module.exports = function makeShared(db) {
     return { rows, total };
   }
 
-  // كوميشن حسن بعد نصيب الشركاء المؤقتين: نصيبهم بيتخصم من الكوميشن نفسه
-  // (صف بالسالب، source = "temp") مش من أرباح الشركاء.
+  // كوميشن الإدارة بعد نصيب الشركاء المؤقتين: نصيبهم بيتخصم من الكوميشن نفسه
+  // (صف بالسالب، source = "temp") مش من مصروفات المعدة ولا أرباح الشركاء.
   function computeCommissionRows(month) {
     const base = computeBaseCommissionRows(month);
     let tps = [];
     try {
-      // نسبة/مبلغ يومي من كوميشن حسن (اللي «حسب فلوسه» بيتخصم من ربح المعدة نفسها مش من هنا)
+      // كل الأنواع بتتخصم من كوميشن الإدارة — «حسب فلوسه» سطر لكل معدة داخل فيها
       tps = db
         .prepare(
-          `SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, t.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id WHERE COALESCE(t.mode, 'pct') <> 'stake'`
+          `SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, t.equipment_id AS eq_id, e.name AS equipment_name FROM temp_partners t JOIN equipment e ON e.id = t.equipment_id WHERE COALESCE(t.mode, 'pct') <> 'stake'
+           UNION ALL
+           SELECT t.id, t.name, t.start_date, t.end_date, t.returned_at, s.equipment_id AS eq_id, e.name AS equipment_name
+           FROM temp_partner_stakes s JOIN temp_partners t ON t.id = s.temp_partner_id JOIN equipment e ON e.id = s.equipment_id`
         )
         .all();
     } catch {

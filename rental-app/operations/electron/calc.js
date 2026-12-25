@@ -104,6 +104,33 @@ function _contractorMonthBreakdown(db, contractor) {
   return { months: ordered.filter((r) => r.work !== 0 || r.paid !== 0), advance: pool };
 }
 
+// ساعات الشغل من «من – إلى»: اليوم العادي ٩ ساعات (٨ شغل + ١ غدا)، فالساعة
+// اللي بعد الـ ٨ لحد الـ ٩ هي الغدا ومبتتحسبش. لو اشتغل ساعة الغدا (lunch)
+// بتتحسب ساعة زيادة. لو «إلى» قبل «من» يبقى الشغل عدّى نص الليل.
+function workHours(start, end, lunch) {
+  const mins = (t) => {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(t ?? "");
+    return m && Number(m[1]) < 24 && Number(m[2]) < 60 ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const a = mins(start);
+  const b = mins(end);
+  if (a == null || b == null || a === b) return null;
+  const span = (b - a + (b < a ? 24 * 60 : 0)) / 60;
+  const hours = span - Math.min(1, Math.max(0, span - 8)) + (lunch ? 1 : 0);
+  return Math.round(hours * 100) / 100;
+}
+
+// خصم الساعات الناقصة من مرتب السواق (وأوفر وخصم السواق الشهري) بيتطبق من
+// شهر التحديث ورايح — عشان الحسابات القديمة المقفولة متتغيرش.
+const HOURS_RULE_FROM = "2026-12";
+const hoursRuleApplies = (log) => !!log.start_time || String(log.date ?? "") >= HOURS_RULE_FROM;
+// فرق ساعات اليوم عن الأساسي (بالسالب = ناقص)
+function hoursDiff(log) {
+  if (log.is_day_off || log.is_paid_leave || log.actual_hours == null || !(log.base_hours > 0)) return 0;
+  const diff = log.actual_hours - log.base_hours;
+  return diff < 0 && !hoursRuleApplies(log) ? 0 : diff;
+}
+
 // مرتب السائق مبني على سعره الثابت المسجل في الإعدادات، مش على أي رقم متكتب
 // في شيت السركي (ده بقى بيمثل قد إيه المعدة اشتغلت بيه، رقم مختلف تمامًا).
 // بيتطبق على أصحاب الأجر اليومي بس — مفيش أوفر تايم ولا إجازة جمعة تلقائية،
@@ -113,10 +140,7 @@ function computeDriverWageValue(log, employeeRate) {
   // يوميته الأساسية كاملة (من غير أوفر تايم طبعًا).
   if (log.is_day_off && log.is_paid_leave) return employeeRate;
   if (log.is_paid_leave || log.is_day_off) return 0;
-  const baseHours = log.base_hours ?? 0;
-  const hourlyRate = employeeRate / (baseHours || 8);
-  const overtimeHours = Math.max(0, (log.actual_hours ?? 0) - baseHours);
-  return employeeRate + overtimeHours * hourlyRate;
+  return employeeRate + hoursDiff(log) * (employeeRate / (log.base_hours || 8));
 }
 
 // نوع الأجر والسعر بتاع أي موظف في شهر معيّن — بياخد أحدث سطر تاريخ ساري
@@ -125,13 +149,13 @@ function computeDriverWageValue(log, employeeRate) {
 function getEmployeeStateForMonth(db, employeeId, month) {
   const row = db
     .prepare(
-      `SELECT wage_type, rate, fixed_salary FROM employee_rate_history
+      `SELECT wage_type, rate, fixed_salary, allowance FROM employee_rate_history
        WHERE employee_id = ? AND effective_month <= ? ORDER BY effective_month DESC LIMIT 1`
     )
     .get(employeeId, month);
-  if (row) return { wage_type: row.wage_type, rate: row.rate, fixed_salary: !!row.fixed_salary };
-  const emp = db.prepare("SELECT wage_type, rate, fixed_salary FROM employees WHERE id = ?").get(employeeId);
-  return { wage_type: emp.wage_type, rate: emp.rate, fixed_salary: !!emp.fixed_salary };
+  if (row) return { wage_type: row.wage_type, rate: row.rate, fixed_salary: !!row.fixed_salary, allowance: row.allowance || 0 };
+  const emp = db.prepare("SELECT wage_type, rate, fixed_salary, allowance FROM employees WHERE id = ?").get(employeeId);
+  return { wage_type: emp.wage_type, rate: emp.rate, fixed_salary: !!emp.fixed_salary, allowance: emp.allowance || 0 };
 }
 
 function daysInMonthList(monthKey) {
@@ -162,7 +186,9 @@ function monthlyEmployeeGrossPay(db, emp, month) {
     if (accountedDates.has(date)) continue;
     deductedDays++;
   }
-  return { grossPay: state.rate - deductedDays * dailyRate, deductedDays, dailyRate, logs };
+  // أوفر تايم الشهري وساعاته الناقصة: بسعر ساعة اليوم من مرتبه
+  const hoursPay = logs.reduce((s, l) => s + hoursDiff(l) * (dailyRate / (l.base_hours || 8)), 0);
+  return { grossPay: state.rate - deductedDays * dailyRate + (hoursRuleApplies({ date: `${month}-01` }) ? hoursPay : 0), deductedDays, dailyRate, logs };
 }
 
 // عدد أيام الشغل والإجازة لمعدة في فترة (شهر "2026-10" أو سنة "2026") —
@@ -219,7 +245,10 @@ function driverWageForLog(db, log, cache) {
     cache.set(key, info);
   }
   if (!info) return 0;
-  if (info.wage_type === "monthly") return log.is_day_off && !log.is_paid_leave ? 0 : info.perDay;
+  if (info.wage_type === "monthly") {
+    if (log.is_day_off && !log.is_paid_leave) return 0;
+    return info.perDay + (!info.fixed_salary && hoursRuleApplies(log) ? hoursDiff(log) * (info.perDay / (log.base_hours || 8)) : 0);
+  }
   return computeDriverWageValue(log, info.rate);
 }
 
@@ -249,6 +278,36 @@ function driverBonusShares(db, equipmentId, month) {
   return [...byName.entries()].map(([name, amount]) => ({ name, amount }));
 }
 
+// بدل السواق (مواصلات…) بيتحط على المعدة زي الحافز: على أيام شغله عليها.
+function driverAllowanceShares(db, equipmentId, month) {
+  const months = month
+    ? [month]
+    : db.prepare("SELECT DISTINCT substr(date, 1, 7) AS m FROM daily_logs WHERE equipment_id = ? AND role = 'driver'").all(equipmentId).map((r) => r.m);
+  const daysStmt = db.prepare(
+    `SELECT equipment_id, COUNT(*) AS c FROM daily_logs
+     WHERE role = 'driver' AND person_name = ? AND date LIKE ? AND NOT (is_day_off = 1 AND is_paid_leave = 0)
+     GROUP BY equipment_id`
+  );
+  const byName = new Map();
+  for (const m of months) {
+    const people = db
+      .prepare(
+        `SELECT DISTINCT e.id, e.name FROM daily_logs l JOIN employees e ON e.name = l.person_name
+         WHERE l.equipment_id = ? AND l.role = 'driver' AND l.date LIKE ?`
+      )
+      .all(equipmentId, `${m}%`);
+    for (const p of people) {
+      const allowance = getEmployeeStateForMonth(db, p.id, m).allowance;
+      if (!allowance) continue;
+      const rows = daysStmt.all(p.name, `${m}%`);
+      const total = rows.reduce((sum, r) => sum + r.c, 0);
+      const mine = rows.find((r) => r.equipment_id === equipmentId)?.c ?? 0;
+      if (mine) byName.set(p.name, (byName.get(p.name) ?? 0) + (allowance * mine) / total);
+    }
+  }
+  return [...byName.entries()].map(([name, amount]) => ({ name, amount }));
+}
+
 function _driverSalaryForEquipment(db, equipmentId, month) {
   const logs = month
     ? db
@@ -257,7 +316,8 @@ function _driverSalaryForEquipment(db, equipmentId, month) {
     : db.prepare("SELECT * FROM daily_logs WHERE equipment_id = ? AND role = 'driver'").all(equipmentId);
   const cache = new Map();
   const wages = logs.reduce((sum, l) => sum + driverWageForLog(db, l, cache), 0);
-  return wages + driverBonusShares(db, equipmentId, month).reduce((sum, b) => sum + b.amount, 0);
+  const extras = [...driverBonusShares(db, equipmentId, month), ...driverAllowanceShares(db, equipmentId, month)];
+  return wages + extras.reduce((sum, b) => sum + b.amount, 0);
 }
 
 // نفس حساب مرتب السائق بس مقسّم بالاسم — لو أكتر من سواق شغلوا على نفس
@@ -275,6 +335,7 @@ function driverSalaryBreakdownForEquipment(db, equipmentId, month) {
   }
   const rows = [...byDriver.entries()].map(([name, amount]) => ({ name, amount }));
   for (const b of driverBonusShares(db, equipmentId, month)) rows.push({ name: `${b.name} — حافز`, amount: b.amount });
+  for (const a of driverAllowanceShares(db, equipmentId, month)) rows.push({ name: `${a.name} — بدل`, amount: a.amount });
   return rows;
 }
 
@@ -295,11 +356,10 @@ function _equipmentMonthBaseProfit(db, equipmentId, monthKey) {
   const driverSalaryExpense = driverSalaryForEquipment(db, equipmentId, monthKey);
   return driverIncome + marketIncome - expense - driverSalaryExpense;
 }
-// صافي ربح المعدة للشركاء = ربح تشغيلها ناقص نصيب الشركاء المؤقتين «حسب فلوسه
-// على كل معدة» (نسبته من ربح المعدة نفسها بتتخصم منها، مش من كوميشن حسن).
+// صافي ربح المعدة للشركاء = ربح تشغيلها. نصيب الشريك المؤقت مش من مصروفات
+// المعدة — بيتحسب نسبة من تشغيلها لكن بيتخصم من كوميشن الإدارة (shared.js).
 function _equipmentMonthNetProfit(db, equipmentId, monthKey) {
-  const stakeShares = tempPartnerShares(db, equipmentId, monthKey).filter((x) => x.stake).reduce((t, x) => t + x.share, 0);
-  return equipmentMonthBaseProfit(db, equipmentId, monthKey) - stakeShares;
+  return equipmentMonthBaseProfit(db, equipmentId, monthKey);
 }
 
 // تفصيل دخل معدة معينة مقسّم بالشيفت (سركي أساسي / وردية 2 / ...) — عرض بس،
@@ -363,7 +423,7 @@ function _tempPartnerShares(db, equipmentId, month) {
     const until = tp.returned_at || tp.end_date || "9999-12-31";
     if (tp.mode === "stake") {
       // «حسب فلوسه»: نسبته من ربح تشغيل المعدة في الشهر (بعد المصاريف ومرتب السواق)،
-      // وبتتخصم من المعدة. لو الشراكة مغطية جزء من الشهر بس، النسبة على الأيام دي.
+      // وبتتخصم من كوميشن الإدارة. لو الشراكة مغطية جزء من الشهر بس، النسبة على الأيام دي.
       const [y, mo] = month.split("-").map(Number);
       const dim = new Date(Date.UTC(y, mo, 0)).getUTCDate();
       const first = `${month}-01`;
@@ -399,4 +459,4 @@ const driverSalaryForEquipment = cached("dse", _driverSalaryForEquipment);
 const equipmentMonthBaseProfit = cached("embp", _equipmentMonthBaseProfit);
 const equipmentMonthNetProfit = cached("emp", _equipmentMonthNetProfit);
 
-module.exports = { clearCalcCache, cached, tempPartnerShares, baseCommissionRows, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentMonthBaseProfit, equipmentShiftIncomeBreakdown };
+module.exports = { workHours, HOURS_RULE_FROM, driverAllowanceShares, clearCalcCache, cached, tempPartnerShares, baseCommissionRows, computeDayValue, taxRates, contractorTaxFactor, contractorWorkTotal, contractorMonthBreakdown, computeDriverWageValue, getEmployeeStateForMonth, daysInMonthList, monthlyEmployeeGrossPay, equipmentDayCounts, equipmentDaysNote, driverWageForLog, driverBonusShares, driverSalaryForEquipment, driverSalaryBreakdownForEquipment, equipmentMonthNetProfit, equipmentMonthBaseProfit, equipmentShiftIncomeBreakdown };

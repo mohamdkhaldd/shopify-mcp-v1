@@ -3,12 +3,36 @@ module.exports = function register(db, ipcMain, shared) {
   const { pushToCloud } = shared;
 
   // --- Expense categories ---
-  const { GROUP_KEYS, guessGroup, EXPENSE_GROUPS } = require("../expenseGroups");
-  const grpOf = (grp, name) => (GROUP_KEYS.includes(grp) ? grp : guessGroup(name));
+  const { FIXED_KEYS, guessGroup, listGroups } = require("../expenseGroups");
+  const hasGroup = (key) => listGroups(db).some((g) => g.key === key);
+  const grpOf = (grp, name) => (hasGroup(grp) ? grp : hasGroup(guessGroup(name)) ? guessGroup(name) : "petty");
+
+  // --- الأنواع الكبيرة: الاسم واللون بإيدك ---
+  ipcMain.handle("expenseGroups:save", (_e, { key, label, color }) => {
+    const name = String(label ?? "").trim();
+    if (!name) throw new Error("اكتب اسم النوع");
+    const c = /^#[0-9a-fA-F]{6}$/.test(color ?? "") ? color : "#64748b";
+    if (listGroups(db).some((g) => g.label === name && g.key !== key)) throw new Error("فيه نوع بنفس الاسم");
+    if (key) {
+      db.prepare("UPDATE expense_groups SET label = ?, color = ? WHERE key = ?").run(name, c, key);
+      return { key };
+    }
+    const newKey = `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const sort = db.prepare("SELECT COALESCE(MAX(sort), 0) + 1 AS s FROM expense_groups").get().s;
+    db.prepare("INSERT INTO expense_groups (key, label, color, sort) VALUES (?, ?, ?, ?)").run(newKey, name, c, sort);
+    return { key: newKey };
+  });
+  ipcMain.handle("expenseGroups:delete", (_e, { key }) => {
+    if (FIXED_KEYS.includes(key)) throw new Error("النوع ده البرنامج محتاجه — تقدر تغيّر اسمه ولونه بس");
+    const used = db.prepare("SELECT COUNT(*) AS n FROM expense_categories WHERE grp = ?").get(key).n;
+    if (used) throw new Error(`تحته ${used} بند — انقلهم أو امسحهم الأول`);
+    db.prepare("DELETE FROM expense_groups WHERE key = ?").run(key);
+    return { ok: true };
+  });
   ipcMain.handle("expenseCategories:list", () =>
     db.prepare("SELECT * FROM expense_categories ORDER BY name").all()
   );
-  ipcMain.handle("expenseCategories:groups", () => EXPENSE_GROUPS);
+  ipcMain.handle("expenseCategories:groups", () => listGroups(db));
   // بتكتب اسم البند بنفسك: لو موجود تحت النوع ده بنستخدمه، لو مش موجود بنعمله
   ipcMain.handle("expenseCategories:ensure", (_e, { grp, name }) => {
     const n = String(name ?? "").trim();
@@ -21,7 +45,7 @@ module.exports = function register(db, ipcMain, shared) {
     return Number(id);
   });
   ipcMain.handle("expenseCategories:setGroup", (_e, { id, grp }) => {
-    if (!GROUP_KEYS.includes(grp)) throw new Error("مش فاهم النوع");
+    if (!hasGroup(grp)) throw new Error("مش فاهم النوع");
     db.prepare("UPDATE expense_categories SET grp = ? WHERE id = ?").run(grp, id);
     return { ok: true };
   });

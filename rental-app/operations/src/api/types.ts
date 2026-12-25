@@ -12,6 +12,9 @@ export interface Driver {
   wage_type: WageType;
   rate: number;
   fixed_salary: boolean;
+  /** بدل ثابت فوق المرتب كل شهر (مواصلات…) */
+  allowance?: number;
+  allowance_note?: string | null;
 }
 
 export interface EquipmentPartnerShare {
@@ -78,6 +81,10 @@ export interface DailyLog {
   shift_label: string;
   site_name: string | null;
   overtime_rate: number | null;
+  /** «من – إلى» بصيغة HH:MM */
+  start_time?: string | null;
+  end_time?: string | null;
+  lunch?: boolean | number;
   day_value: number;
 }
 
@@ -219,6 +226,8 @@ export interface PayrollDetail {
   deductions: EmployeeDeduction[];
   payments: SalaryPayment[];
   grossPay: number;
+  allowance?: number;
+  allowanceNote?: string | null;
   advancesTotal: number;
   bonusesTotal: number;
   deductionsTotal: number;
@@ -335,6 +344,8 @@ export interface HassanWorker {
   // باليومية — المرتب من شيت الحضور (لو فاضي: مرتب شهري ثابت).
   day_rate: number | null;
   leave_rate: number | null;
+  allowance?: number;
+  allowance_note?: string | null;
 }
 
 export type HassanWorkerEntryType = "payment" | "advance" | "bonus" | "deduction";
@@ -351,6 +362,8 @@ export interface HassanWorkerEntry {
 }
 
 export interface HassanWorkerPayrollRow {
+  allowance?: number;
+  allowance_note?: string | null;
   worker_id: number;
   name: string;
   job: string | null;
