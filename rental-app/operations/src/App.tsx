@@ -19,6 +19,7 @@ import Store from "./pages/Store";
 import Car from "./pages/Car";
 import Obligations from "./pages/Obligations";
 import Tax from "./pages/Tax";
+import Contracts from "./pages/Contracts";
 import Certificates from "./pages/Certificates";
 import { loadAccountLabels, syncApi } from "./api/client";
 import { SyncLoginBar, TabletUpdatePrompt } from "./components/DeviceBars";
@@ -136,6 +137,7 @@ export default function App() {
           {active === "obligations" && <Obligations />}
           {active === "tax" && <Tax />}
           {active === "certificates" && <Certificates />}
+          {active === "contracts" && <Contracts />}
         </main>
       </div>
       {isTablet && <TabletUpdatePrompt />}

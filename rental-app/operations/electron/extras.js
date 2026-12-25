@@ -688,6 +688,12 @@ function registerExtraHandlers(db, owed, ipcOverride) {
         days: d,
       });
     }
+    // عقد / ترخيص قرب يخلص (قبلها بشهر) أو خلص
+    for (const c of db.prepare("SELECT id, title, end_date FROM contracts WHERE end_date IS NOT NULL AND end_date <> '' ORDER BY end_date").all()) {
+      const d = daysBetween(now, c.end_date);
+      if (d > 30 || d < -30) continue;
+      alerts.push({ kind: "contract", level: d <= 0 ? "danger" : "warn", id: c.id, title: d < 0 ? `${c.title} خلص` : `${c.title} قرب يخلص`, amount: null, due_date: c.end_date, days: d });
+    }
     for (const o of db.prepare("SELECT * FROM obligations WHERE done_at IS NULL ORDER BY due_date").all()) {
       const d = daysBetween(now, o.due_date);
       if (d > 3) continue;

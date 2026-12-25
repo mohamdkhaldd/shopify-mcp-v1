@@ -1,3 +1,4 @@
+import { person } from "../../person";
 import { FormEvent, Fragment, useEffect, useState } from "react";
 import { equipmentApi, tempPartnersApi, TempPartner } from "../../api/client";
 import Modal from "../../components/Modal";
@@ -15,9 +16,8 @@ const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-f
 const mName = (m: string) => `${monthLabel(m)} ${m.slice(0, 4)}`;
 
 // الشراكة المؤقتة: حد إداك فلوس لفترة. «حسب فلوسه»: بتقسم فلوسه على المعدات اللي
-// اخترتها بالتساوي، ونسبته في كل معدة = فلوسه فيها ÷ سعرها في السوق، وبياخد النسبة
-// دي من ربح تشغيل المعدة نفسها (بتتخصم منها قبل الشركاء). الباقي (نسبة/مبلغ يومي)
-// بيتاخد من كوميشن حسن.
+// اخترتها بالتساوي، ونسبته في كل معدة = فلوسه فيها ÷ سعرها في السوق، وبتتحسب من
+// ربح تشغيلها. ومهما كانت الطريقة، نصيبه بيتخصم من كوميشن الإدارة بس.
 export default function TempPartners() {
   const [list, setList] = useState<TempPartner[]>([]);
   const [editing, setEditing] = useState<Partial<TempPartner> | null>(null);
@@ -34,7 +34,7 @@ export default function TempPartners() {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">الشراكة المؤقتة</h1>
           <p className="text-sm text-slate-500 mt-1">
-            حد إداك فلوس لفترة. «حسب فلوسه»: الفلوس بتتقسم على المعدات بالتساوي وبياخد نسبته من ربح تشغيل كل معدة (بتتخصم من المعدة قبل الشركاء). النسبة الثابتة أو المبلغ في اليوم بيتاخدوا من كوميشن حسن.
+            حد إداك فلوس لفترة. «حسب فلوسه»: الفلوس بتتقسم على المعدات بالتساوي وبياخد نسبته من ربح تشغيل كل معدة. ومهما كانت الطريقة، نصيبه بيتخصم من كوميشن الإدارة — مش من مصروفات المعدة ولا من الشركاء.
           </p>
         </div>
         <button onClick={() => setEditing({ start_date: todayISO(), method_in: "cash" })} className="bg-primary text-white rounded-xl px-4 py-2 text-sm font-bold hover:bg-primary-dark">
@@ -49,13 +49,13 @@ export default function TempPartners() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <div className="text-lg font-extrabold text-slate-900">
-                {t.name} <span className="text-sm font-semibold text-slate-500">— {t.equipment_name} — {t.mode === "fixed" ? `${formatEGP(t.day_amount)} في يوم الشغل` : t.mode === "stake" ? "حسب فلوسه على كل معدة" : `${t.pct}% من كوميشن حسن`}</span>
+                {t.name} <span className="text-sm font-semibold text-slate-500">— {t.equipment_name} — {t.mode === "fixed" ? `${formatEGP(t.day_amount)} في يوم الشغل` : t.mode === "stake" ? "حسب فلوسه على كل معدة" : `${t.pct}% من كوميشن ${person()}`}</span>
               </div>
               {t.mode === "stake" && t.stakes && (
                 <div className="text-xs text-slate-600 mt-1 flex flex-wrap gap-x-4 gap-y-0.5">
                   {t.stakes.map((s) => (
                     <span key={s.equipment_id}>
-                      <b>{s.equipment_name}</b>: دخل {formatEGP(s.amount)} من سعر سوق {formatEGP(s.market_price)} = <b className="text-primary-dark">{s.pct}%</b> من ربح المعدة
+                      <b>{s.equipment_name}</b>: دخل {formatEGP(s.amount)} من سعر سوق {formatEGP(s.market_price)} = <b className="text-primary-dark">{s.pct}%</b> من ربح تشغيل المعدة
                       {s.purchase_price ? ` (اتشرت بـ ${formatEGP(s.purchase_price)})` : ""}
                     </span>
                   ))}
@@ -96,7 +96,7 @@ export default function TempPartners() {
               </button>
               <button
                 onClick={async () => {
-                  if (!(await ask(`تمسح الشراكة المؤقتة مع ${t.name}؟ أرباحه هترجع لربح المعدة.`))) return;
+                  if (!(await ask(`تمسح الشراكة المؤقتة مع ${t.name}؟ نصيبه هيرجع لكوميشن الإدارة.`))) return;
                   await tempPartnersApi.remove(t.id);
                   refresh();
                 }}
@@ -121,7 +121,7 @@ export default function TempPartners() {
                 <tr className="text-slate-400 border-b border-slate-100">
                   <th className="text-start py-1.5">الشهر</th>
                   <th className="text-start py-1.5">أيام الشغل</th>
-                  <th className="text-start py-1.5">{t.mode === "stake" ? "ربح تشغيل المعدات" : "كوميشن حسن في المدة"}</th>
+                  <th className="text-start py-1.5">{t.mode === "stake" ? "ربح تشغيل المعدات" : `كوميشن ${person()} في المدة`}</th>
                   <th className="text-start py-1.5">{t.mode === "stake" ? "نصيبه (الإجمالي)" : `نصيبه ${t.mode === "fixed" ? "" : `${t.pct}%`}`}</th>
                   <th className="text-start py-1.5">اتدفع</th>
                   <th className="text-start py-1.5">الباقي</th>
@@ -253,8 +253,8 @@ function EditDialog({ t, onClose, onDone }: { t: Partial<TempPartner>; onClose: 
         <label className="grid gap-1 font-semibold text-slate-600">
           طريقة نصيبه
           <select value={f.mode ?? "stake"} onChange={(e) => setF({ ...f, mode: e.target.value as "pct" | "fixed" | "stake" })} className={cls}>
-            <option value="stake">حسب فلوسه: نسبة من ربح تشغيل كل معدة (بتتخصم من المعدة)</option>
-            <option value="pct">نسبة ثابتة من كوميشن حسن على معدة</option>
+            <option value="stake">حسب فلوسه: نسبة من ربح تشغيل كل معدة (بتتخصم من كوميشن الإدارة)</option>
+            <option value="pct">نسبة ثابتة من كوميشن {person()} على معدة</option>
             <option value="fixed">مبلغ في كل يوم شغل على معدة</option>
           </select>
         </label>
@@ -265,7 +265,7 @@ function EditDialog({ t, onClose, onDone }: { t: Partial<TempPartner>; onClose: 
           </label>
         ) : (
           <label className="grid gap-1 font-semibold text-slate-600">
-            نسبته من كوميشن حسن على المعدة %
+            نسبته من كوميشن {person()} على المعدة %
             <input type="number" min="0" max="100" step="any" value={f.pct ?? ""} onChange={(e) => setF({ ...f, pct: Number(e.target.value) })} className={cls} />
           </label>
         )}
@@ -417,7 +417,7 @@ function StakeBlock({ f, setF, equipment }: { f: Partial<TempPartner>; setF: (x:
       {chosen.length > 0 && (
         <div className="space-y-2">
           <div className="text-[11px] text-slate-500">
-            {formatEGP(total)} ÷ {chosen.length} معدة = {formatEGP(parts[0] ?? 0)} لكل معدة. اكتب سعر كل معدة في السوق — نسبته = فلوسه فيها ÷ سعرها، وبياخد النسبة دي من ربح تشغيل المعدة (بتتخصم منها).
+            {formatEGP(total)} ÷ {chosen.length} معدة = {formatEGP(parts[0] ?? 0)} لكل معدة. اكتب سعر كل معدة في السوق — نسبته = فلوسه فيها ÷ سعرها، وبياخد النسبة دي من ربح تشغيل المعدة (وبتتخصم من كوميشن الإدارة).
           </div>
           {chosen.map((st, i) => {
             const name = equipment.find((x) => x.id === st.equipment_id)?.name ?? "";

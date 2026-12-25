@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import MaintenanceTable from "./MaintenanceTable";
 import { createPortal } from "react-dom";
 import { EquipmentTableData, PartnerTableData, equipmentApi, partnersApi, tablesApi } from "../api/client";
 import MonthPicker from "../components/equipment/MonthPicker";
@@ -147,7 +148,7 @@ function PartnerTableView({ data, compact = false }: { data: PartnerTableData; c
 }
 
 export default function Tables() {
-  const [kind, setKind] = useState<"equipment" | "partner">("equipment");
+  const [kind, setKind] = useState<"equipment" | "partner" | "maintenance">("equipment");
   const [equipment, setEquipment] = useState<{ id: number; name: string }[]>([]);
   const [partners, setPartners] = useState<{ id: number; name: string }[]>([]);
   const [eqId, setEqId] = useState<number | null>(null);
@@ -192,6 +193,7 @@ export default function Tables() {
               [
                 ["equipment", "جدول معدة"],
                 ["partner", "جدول شريك"],
+                ["maintenance", "الصيانة الدورية"],
               ] as const
             ).map(([k, label]) => (
               <button key={k} onClick={() => setKind(k)} className={`rounded-full px-3 py-1.5 text-sm font-semibold ${kind === k ? "bg-primary text-white" : "text-slate-600"}`}>
@@ -199,6 +201,8 @@ export default function Tables() {
               </button>
             ))}
           </div>
+          {kind !== "maintenance" && (
+          <>
           {kind === "equipment" ? (
             <select value={eqId ?? ""} onChange={(e) => setEqId(Number(e.target.value))} className={sel}>
               {equipment.map((e) => (
@@ -219,8 +223,15 @@ export default function Tables() {
           </select>
           <span className="text-xs text-slate-500">لحد</span>
           <MonthPicker month={end} onChange={setEnd} />
+          </>
+          )}
         </div>
       </div>
+
+      {kind === "maintenance" ? (
+        <MaintenanceTable equipment={equipment} />
+      ) : (
+      <>
 
       <div className="no-print flex flex-wrap items-center gap-2">
         {kind === "equipment" && (
@@ -256,6 +267,9 @@ export default function Tables() {
           <div className="text-sm text-slate-400">{partners.length ? "جاري الحساب…" : "مفيش شركاء."}</div>
         )}
       </div>
+
+      </>
+      )}
 
       {asking &&
         createPortal(

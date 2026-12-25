@@ -3,7 +3,7 @@ import Database from "better-sqlite3";
 import { setupOperationsDatabase } from "../electron/operationsDb";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const makeShared = require("../operations/electron/shared.js");
-const sections = ["dailyLogs", "dues", "gold", "hassanAccount", "hassanWorkers", "hassanLedger", "monthlyExpenses", "expenseCategories"].map((n) => require(`../operations/electron/handlers/${n}.js`));
+const sections = ["dailyLogs", "dues", "gold", "hassanAccount", "hassanWorkers", "hassanLedger", "monthlyExpenses", "expenseCategories", "records"].map((n) => require(`../operations/electron/handlers/${n}.js`));
 const { clearCalcCache, workHours } = require("../operations/electron/calc.js");
 
 type Call = (c: string, a?: unknown) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -84,5 +84,28 @@ describe("التشغيل: الديون والسلف والصدقات الثاب�
     expect(t.rows[0]).toMatchObject({ due: 300, allPaid: false });
     call("installments:pay", { id: t.installments[0].id, date: "2026-12-03", method: "cash", number: 1 });
     expect(db.prepare("SELECT kind, amount FROM hassan_treasury_expenses").get()).toEqual({ kind: "charity", amount: 300 });
+  });
+});
+
+describe("التشغيل: العقود وتفاصيل المعدة والصيانة", () => {
+  it("المستند بصوره، وخانات المعدة، والصيانة اللي بقالها شهرين", () => {
+    const { db, call } = ops();
+    db.prepare("INSERT INTO equipment (id, name) VALUES (1, 'لودر')").run();
+    call("contracts:save", { title: "ترخيص", end_date: "2027-03-01", images: ["data:a", "data:b"] });
+    expect(call("contracts:list")[0]).toMatchObject({ title: "ترخيص", pages: 2, cover: "data:a" });
+
+    call("equipmentDetails:save", { equipment_id: 1, rows: [{ label: "رقم الشاسيه", value: "123" }, { label: "اللون", value: "أزرق" }] });
+    const rows = call("equipmentDetails:list", { equipment_id: 1 }).rows;
+    call("equipmentDetails:save", { equipment_id: 1, rows: [rows[1]] });
+    expect(call("equipmentDetails:list", { equipment_id: 1 }).rows).toMatchObject([{ label: "اللون", value: "أزرق" }]);
+
+    call("maintenance:addItem", { name: "زيت" });
+    const item = call("maintenance:table", { equipment_id: 1, month: "2026-12" }).rows[0].item_id;
+    call("maintenance:set", { equipment_id: 1, item_id: item, month: "2026-10", done: true });
+    call("maintenance:set", { equipment_id: 1, item_id: item, month: "2026-11", done: false });
+    const t = call("maintenance:table", { equipment_id: 1, month: "2026-12" });
+    expect(t.rows[0]).toMatchObject({ last: "2026-10", since: 2 });
+    expect(t.due).toMatchObject([{ name: "لودر", items: [{ name: "زيت", since: 2 }] }]);
+    expect(call("alerts:dashboard", {})).toBeTruthy();
   });
 });

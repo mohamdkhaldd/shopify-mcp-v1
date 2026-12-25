@@ -30,15 +30,15 @@ export default function DashboardAlerts({ onNavigate }: { onNavigate?: (id: Sect
       {alerts.map((a) => (
         <button
           key={`${a.kind}-${a.id}`}
-          onClick={() => onNavigate?.(a.kind === "custody" ? "custody" : a.kind === "installment" ? "hassan" : a.kind === "certificate" ? "certificates" : "obligations")}
+          onClick={() => onNavigate?.(a.kind === "custody" ? "custody" : a.kind === "installment" ? "hassan" : a.kind === "certificate" ? "certificates" : a.kind === "contract" ? "contracts" : "obligations")}
           className={[
             "w-full flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm text-start border",
             a.level === "danger" ? "bg-rose-50 border-rose-200 text-rose-800" : "bg-amber-50 border-amber-200 text-amber-900",
           ].join(" ")}
         >
           <span className="font-bold">
-            <Icon name={a.kind === "custody" ? "briefcase" : a.kind === "installment" ? "card" : a.kind === "certificate" ? "doc" : "clock"} className="w-4 h-4 inline -mt-0.5 me-1" />
-            {a.kind === "obligation" ? `عليك التزام: ${a.title}` : a.kind === "installment" ? `عليك ${a.title}` : a.kind === "certificate" && a.days != null && a.days >= 0 ? `${a.title} — ناقص ${a.days} يوم` : a.title}
+            <Icon name={a.kind === "custody" ? "briefcase" : a.kind === "installment" ? "card" : a.kind === "certificate" || a.kind === "contract" ? "doc" : "clock"} className="w-4 h-4 inline -mt-0.5 me-1" />
+            {a.kind === "obligation" ? `عليك التزام: ${a.title}` : a.kind === "installment" ? `عليك ${a.title}` : (a.kind === "certificate" || a.kind === "contract") && a.days != null && a.days >= 0 ? `${a.title} — ناقص ${a.days} يوم` : a.title}
             {a.amount != null && <span className="font-extrabold"> {a.kind !== "custody" ? "بقيمة " : ""}{formatEGP(a.amount)}</span>}
             {a.kind !== "custody" && a.due_date && <span className="font-semibold"> — ميعاده {a.due_date}</span>}
           </span>

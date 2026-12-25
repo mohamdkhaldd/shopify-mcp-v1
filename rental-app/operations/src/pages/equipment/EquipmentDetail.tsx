@@ -12,10 +12,11 @@ import DailyLogTable from "./DailyLogTable";
 import ExpensesTable from "./ExpensesTable";
 import ProfitSummary from "./ProfitSummary";
 import PaperSheets from "./PaperSheets";
+import EquipmentDetailsSheet from "./EquipmentDetailsSheet";
 import PartnerPackage from "./PartnerPackage";
 import EquipmentReport from "./EquipmentOnePage";
 
-type Tab = "summary" | "driver" | "contractor" | "market" | "expenses" | "paper";
+type Tab = "summary" | "driver" | "contractor" | "market" | "expenses" | "paper" | "details";
 
 const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: "summary", label: "الأرباح وتوزيع الشركاء", icon: "reports" },
@@ -24,6 +25,7 @@ const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: "market", label: "سركي سوق", icon: "equipment" },
   { id: "expenses", label: "المصروفات", icon: "treasury" },
   { id: "paper", label: "السركي الورقي", icon: "reports" },
+  { id: "details", label: "كل تفاصيل المعدة", icon: "doc" },
 ];
 
 // الشيفتات (سركي/مقاول) بتفرق بس في التابات دي — سركي السوق والمصروفات
@@ -340,7 +342,9 @@ export default function EquipmentDetail({ equipment, onBack }: EquipmentDetailPr
 
       {tab === "paper" && <PaperSheets equipmentId={equipment.id} month={month} />}
 
-      {tab !== "paper" && <PrintSignoff />}
+      {tab === "details" && <EquipmentDetailsSheet key={equipment.id} equipmentId={equipment.id} />}
+
+      {tab !== "paper" && tab !== "details" && <PrintSignoff />}
 
       {showReport && <EquipmentReport equipment={equipment} month={month} onClose={() => setShowReport(false)} />}
       {showPackage && <PartnerPackage equipment={equipment} month={month} onClose={() => setShowPackage(false)} />}

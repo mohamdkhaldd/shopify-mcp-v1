@@ -18,6 +18,7 @@ export type SectionId =
   | "obligations"
   | "tax"
   | "certificates"
+  | "contracts"
   | "store"
   | "settings";
 
@@ -40,6 +41,7 @@ export const navItems: NavItem[] = [
   { id: "store", label: "المخزن والمشتريات", icon: "suppliers" },
   { id: "obligations", label: "الالتزامات والمستحقات", icon: "calendar", group: "المتابعة" },
   { id: "certificates", label: "شهادات المعايرة والضمان", icon: "reports" },
+  { id: "contracts", label: "العقود", icon: "doc" },
   { id: "suppliers", label: "الموردين", icon: "suppliers" },
   { id: "outgoingIncoming", label: "الصادر والإيراد", icon: "flow" },
   { id: "reports", label: "التقارير", icon: "reports" },

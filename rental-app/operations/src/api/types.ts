@@ -917,7 +917,7 @@ export interface Obligation {
 }
 
 export interface DashboardAlert {
-  kind: "custody" | "obligation" | "installment" | "certificate";
+  kind: "custody" | "obligation" | "installment" | "certificate" | "contract";
   level: "warn" | "danger";
   id: number;
   title: string;

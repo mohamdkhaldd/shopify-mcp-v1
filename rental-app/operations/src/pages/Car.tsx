@@ -23,7 +23,7 @@ const KINDS = ["بنزين", "زيت", "صيانة", "غسيل", "أخرى"];
 
 // العربية الملاكي: البنزين والزيت حسابك الخاص، ولما تاخدها مشوار شغل بتسجل
 // سعر المشوار على المعدة (مصروف "عربية ملاكي") — بيتخصم من فلوس العربية اللي
-// اتدفعت، مش من الخزنة. الباقي خاص وبيتخصم من كوميشن حسن.
+// اتدفعت، مش من الخزنة. الباقي خاص وبيتخصم من كوميشن الإدارة.
 export default function Car({ embedded = false }: { embedded?: boolean }) {
   const [month, setMonth] = useState(currentMonthKey());
   const [data, setData] = useState<CarSummary | null>(null);

@@ -39,6 +39,7 @@ const SECTIONS = [
   require("./handlers/tax"),
   require("./handlers/certificates"),
   require("./handlers/gold"),
+  require("./handlers/records"),
 ];
 
 function registerIpcHandlers(db) {

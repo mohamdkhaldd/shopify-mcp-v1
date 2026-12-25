@@ -44,6 +44,7 @@ module.exports = function register(db, ipcMain, shared) {
       db.prepare("DELETE FROM hassan_installments").run();
       db.prepare("DELETE FROM car_fuel").run();
       db.prepare("DELETE FROM obligations").run();
+      db.prepare("DELETE FROM maintenance_records").run();
       db.prepare("DELETE FROM hassan_worker_attendance").run();
       db.prepare("UPDATE creditors SET opening_balance = 0").run();
       db.prepare("DELETE FROM waste_entries").run();

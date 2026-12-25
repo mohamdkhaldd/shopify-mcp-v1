@@ -423,7 +423,7 @@ describe("التشغيل: الشراكة المؤقتة وأسماء الخزن 
     const log = (d: string, role: string, rate: number) => call("dailyLogs:upsert", { equipment_id: 1, date: d, role, shift_label: "", person_name: role === "contractor" ? "النور" : "", actual_hours: 8, base_hours: 8, day_rate: rate });
     log("2026-12-02", "driver", 900); log("2026-12-02", "contractor", 1000);
     log("2026-12-03", "driver", 900); log("2026-12-03", "contractor", 1000);
-    expect(() => call("tempPartners:save", { name: "س", equipment_id: 1, mode: "fixed", day_amount: 150, start_date: "2026-12-01" })).toThrow(/أكبر من كوميشن حسن/);
+    expect(() => call("tempPartners:save", { name: "س", equipment_id: 1, mode: "fixed", day_amount: 150, start_date: "2026-12-01" })).toThrow(/أكبر من كوميشن الإدارة/);
     expect(() => call("tempPartners:save", { name: "س", equipment_id: 1, mode: "pct", pct: 120, start_date: "2026-12-01" })).toThrow(/١٠٠/);
     call("tempPartners:save", { name: "س", equipment_id: 1, mode: "fixed", day_amount: 60, start_date: "2026-12-01" });
     const row = call("tempPartners:list", {})[0].rows.find((r: { month: string }) => r.month === "2026-12");

@@ -1043,3 +1043,37 @@ export const installmentsApi = {
   pay: (id: number, date: string, method: string, amount?: number, number?: number) => invoke("installments:pay", { id, date, method, amount, number }),
   removePayment: (id: number) => invoke("installmentPayments:delete", { id }),
 };
+
+export interface Contract {
+  id: number;
+  title: string;
+  kind: string | null;
+  end_date: string | null;
+  note: string | null;
+  pages: number;
+  cover: string | null;
+}
+export const contractsApi = {
+  list: (): Promise<Contract[]> => invoke("contracts:list"),
+  pages: (id: number): Promise<{ id: number; image: string }[]> => invoke("contracts:pages", { id }),
+  save: (c: { id?: number; title: string; kind: string | null; end_date: string | null; note: string | null; images: string[] }) => invoke("contracts:save", c),
+  removePage: (id: number) => invoke("contracts:deletePage", { id }),
+  remove: (id: number) => invoke("contracts:delete", { id }),
+};
+
+export const equipmentDetailsApi = {
+  list: (equipment_id: number): Promise<{ rows: { id: number; label: string; value: string | null }[]; labels: string[] }> => invoke("equipmentDetails:list", { equipment_id }),
+  save: (equipment_id: number, rows: { id?: number; label: string; value: string }[]) => invoke("equipmentDetails:save", { equipment_id, rows }),
+};
+
+export interface MaintenanceData {
+  months: string[];
+  rows: { item_id: number; name: string; last: string | null; since: number | null; cells: Record<string, { done: number; note: string | null } | null> }[];
+  due: { id: number; name: string; items: { name: string; since: number; last: string | null }[] }[];
+}
+export const maintenanceApi = {
+  table: (equipment_id: number | null, month: string): Promise<MaintenanceData> => invoke("maintenance:table", { equipment_id, month }),
+  addItem: (name: string) => invoke("maintenance:addItem", { name }),
+  removeItem: (id: number) => invoke("maintenance:deleteItem", { id }),
+  set: (p: { equipment_id: number; item_id: number; month: string; done: boolean | null; note: string }) => invoke("maintenance:set", p),
+};
