@@ -436,20 +436,26 @@ function registerExtraHandlers(db, owed, ipcOverride) {
   });
 
   // ===== أقساط صاحب الكوميشن =====
-  const installmentsAll = () => db.prepare("SELECT * FROM hassan_installments ORDER BY id").all().map((i) => installmentState(db, i));
+  // الصدقات الثابتة متسجلة في نفس الجدول (kind = charity) بس مبتظهرش مع الأقساط
+  const installmentsAll = (charity = false) =>
+    db
+      .prepare(`SELECT * FROM hassan_installments WHERE COALESCE(kind, '') ${charity ? "=" : "<>"} 'charity' ORDER BY id`)
+      .all()
+      .map((i) => installmentState(db, i));
   ipcMain.handle("installments:list", () =>
     installmentsAll().map((i) => ({ ...i, days: i.nextDue ? daysBetween(today(), i.nextDue) : null }))
   );
-  ipcMain.handle("installments:create", (_e, { title, amount, count, start_date, note }) => {
+  ipcMain.handle("installments:create", (_e, { title, amount, count, start_date, note, kind }) => {
     if (!(title ?? "").trim()) throw new Error("اكتب القسط ده إيه");
     if (!(Number(amount) > 0)) throw new Error("لازم قيمة القسط");
     if (!start_date) throw new Error("لازم ميعاد أول قسط");
-    db.prepare("INSERT INTO hassan_installments (title, amount, count, start_date, note) VALUES (?, ?, ?, ?, ?)").run(
+    db.prepare("INSERT INTO hassan_installments (title, amount, count, start_date, note, kind) VALUES (?, ?, ?, ?, ?, ?)").run(
       title.trim(),
       Number(amount),
       Number(count) > 0 ? Math.round(Number(count)) : null,
       start_date,
-      note?.trim() || null
+      note?.trim() || null,
+      kind === "charity" ? "charity" : null
     );
     return { ok: true };
   });
@@ -482,7 +488,7 @@ function registerExtraHandlers(db, owed, ipcOverride) {
   });
   // "دفعت": القسط الجاي بيتسجل صرف من الكوميشن (طالع من الحساب ده في خزنة الشركة).
   ipcMain.handle("installments:pay", (_e, { id, date, method, amount, number }) => {
-    const inst = installmentsAll().find((i) => i.id === id);
+    const inst = installmentsAll().find((i) => i.id === id) ?? installmentsAll(true).find((i) => i.id === id);
     if (!inst) throw new Error("القسط مش موجود");
     if (inst.done) throw new Error("الأقساط دي خلصت");
     // من جدول الأقساط: بتدفع قسط شهر معيّن (رقمه)، وإلا القسط الجاي
@@ -492,10 +498,11 @@ function registerExtraHandlers(db, owed, ipcOverride) {
     const due = addMonths(inst.start_date, num - 1);
     const value = Number(amount) > 0 ? Number(amount) : inst.amount;
     const tx = db.transaction(() => {
-      const description = `قسط ${inst.title} (${num}${inst.count ? ` من ${inst.count}` : ""})`;
+      const charity = inst.kind === "charity";
+      const description = charity ? `صدقة ثابتة: ${inst.title} — ${due.slice(0, 7)}` : `قسط ${inst.title} (${num}${inst.count ? ` من ${inst.count}` : ""})`;
       const expenseId = db
-        .prepare("INSERT INTO hassan_treasury_expenses (date, amount, description, category, method) VALUES (?, ?, ?, 'أقساط', ?)")
-        .run(date || today(), value, description, method || "cash").lastInsertRowid;
+        .prepare("INSERT INTO hassan_treasury_expenses (date, amount, description, category, method, kind) VALUES (?, ?, ?, ?, ?, ?)")
+        .run(date || today(), value, description, charity ? "صدقات ثابتة" : "أقساط", method || "cash", charity ? "charity" : null).lastInsertRowid;
       db.prepare(
         "INSERT INTO hassan_installment_payments (installment_id, number, due_date, paid_date, amount, treasury_expense_id) VALUES (?, ?, ?, ?, ?, ?)"
       ).run(id, num, due, date || today(), value, expenseId);

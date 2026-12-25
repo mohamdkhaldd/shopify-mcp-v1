@@ -71,7 +71,7 @@ function LedgerEntryRow({ e, onChanged }: { e: HassanLedgerEntry; onChanged: () 
       <td className="py-2 text-slate-500">{e.party_name ?? "—"}</td>
       <td className="py-2 text-slate-500">{e.description ?? "—"}</td>
       <td className="py-2 text-slate-500">
-        {e.method ? `${e.type === "loan" || e.type === "collection" ? "دخلت" : "طلعت"} — ${paymentMethodLabel(e.method)}` : "قديم"}
+        {e.method === "none" ? "من غير خزنة" : e.method ? `${e.type === "loan" || e.type === "collection" ? "دخلت" : "طلعت"} — ${paymentMethodLabel(e.method)}` : "قديم"}
       </td>
       <td className="no-print py-2 whitespace-nowrap">
         <button
@@ -115,7 +115,9 @@ export default function LedgerTab({ month }: { month: string }) {
   const [partyName, setPartyName] = useState("");
   const [description, setDescription] = useState("");
   // من/لـ أنهي حساب في خزنة الشركة.
-  const method = "hassan";
+  // «متدخلش الخزنة»: استلفت ودفعت لحد على طول — بتتسجل في حسابه من غير ما تغيّر الفلوس
+  const [outside, setOutside] = useState(false);
+  const method = outside ? "none" : "hassan";
   const [openParty, setOpenParty] = useState<string | null>(null);
   const [partyRows, setPartyRows] = useState<HassanLedgerEntry[]>([]);
   const loadParty = (name: string) => hassanApi.partyEntries(name).then(setPartyRows);
@@ -161,6 +163,7 @@ export default function LedgerTab({ month }: { month: string }) {
     setAmount("");
     setPartyName("");
     setDescription("");
+    setOutside(false);
     refresh();
   }
 
@@ -296,6 +299,10 @@ export default function LedgerTab({ month }: { month: string }) {
               className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm"
             />
           </div>
+          <label className="flex items-center gap-1.5 text-sm text-slate-600 pb-1.5">
+            <input type="checkbox" checked={outside} onChange={(e) => setOutside(e.target.checked)} className="w-4 h-4 accent-primary" />
+            {type === "loan" ? "سلفة متدخلش الخزنة" : type === "collection" ? "مدخلتش الخزنة" : "متطلعش من الخزنة"}
+          </label>
           <button type="submit" className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold hover:bg-primary-dark">
             إضافة
           </button>

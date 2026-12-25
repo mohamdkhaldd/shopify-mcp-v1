@@ -160,35 +160,38 @@ function RentalDialog({ r, units, onClose, onDone }: { r: Partial<HassanRental>;
 
 // الأقساط: الشهور تحت بعض، وكل قسط عمود. تحت قسط كل شهر زرار «ادفع»؛ أول ما
 // تدفع الخانة تبقى خضرا، ولما كل أقساط الشهر تتدفع إجمالي الشهر يبقى أخضر.
-export function InstallmentsTable({ month }: { month: string }) {
+export function InstallmentsTable({ month, kind }: { month: string; kind?: "charity" }) {
+  const charity = kind === "charity";
   const [d, setD] = useState<InstallmentsTableData | null>(null);
   const [paying, setPaying] = useState<{ inst: { id: number; title: string; amount: number }; cell: InstallmentCell; month: string } | null>(null);
   const months = useMemo(() => yearMonths(month), [month]);
-  const refresh = () => hassanAccountApi.installmentsTable(months[0], months[months.length - 1]).then(setD);
+  const refresh = () => hassanAccountApi.installmentsTable(months[0], months[months.length - 1], kind).then(setD);
   useEffect(() => {
     refresh();
     window.addEventListener("hassan-money-changed", refresh);
     return () => window.removeEventListener("hassan-money-changed", refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [months]);
+  }, [months, kind]);
   if (!d) return null;
-  if (!d.installments.length) return null;
+  if (!d.installments.length && !charity) return null;
   async function undo(id: number) {
-    if (!(await ask("ترجّع الدفعة دي؟ الفلوس هترجع الخزنة والقسط يرجع مستني."))) return;
+    if (!(await ask("ترجّع الدفعة دي؟ الفلوس هترجع الخزنة وترجع مستنية."))) return;
     await installmentsApi.removePayment(id);
     refresh();
   }
   const green = "bg-emerald-100 text-emerald-800";
   return (
     <div className="bg-white rounded-card shadow-card p-4 space-y-2">
-      <h3 className="font-bold text-slate-800">جدول الأقساط — {month.slice(0, 4)}</h3>
+      <h3 className="font-bold text-slate-800">{charity ? "الصدقات الثابتة" : "جدول الأقساط"} — {month.slice(0, 4)}</h3>
+      {charity && <CharityList items={d.installments} month={month} onChanged={refresh} />}
+      {d.installments.length > 0 && (
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr>
               <th rowSpan={2} className={th}>م</th>
               <th rowSpan={2} className={th}>الشهر</th>
-              <th colSpan={d.installments.length} className={th}>الأقساط</th>
+              <th colSpan={d.installments.length} className={th}>{charity ? "الصدقات" : "الأقساط"}</th>
               <th rowSpan={2} className={`${th} bg-slate-100`}>إجمالي الشهر</th>
             </tr>
             <tr>
@@ -257,8 +260,10 @@ export function InstallmentsTable({ month }: { month: string }) {
           </tfoot>
         </table>
       </div>
+      )}
       {paying && (
         <PayInstallmentDialog
+          charity={charity}
           title={`${paying.inst.title} — ${mName(paying.month)}`}
           amount={paying.cell.due}
           onClose={() => setPaying(null)}
@@ -273,13 +278,67 @@ export function InstallmentsTable({ month }: { month: string }) {
   );
 }
 
-function PayInstallmentDialog({ title, amount, onClose, onPay }: { title: string; amount: number; onClose: () => void; onPay: (date: string, method: string) => Promise<void> }) {
+// إضافة صدقة ثابتة (بتتكرر كل شهر) ومسحها
+function CharityList({ items, month, onChanged }: { items: { id: number; title: string; amount: number }[]; month: string; onChanged: () => void }) {
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
+  const [from, setFrom] = useState(month);
+  const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white";
+  return (
+    <div className="no-print space-y-2">
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!title.trim() || !(Number(amount) > 0)) return;
+          await installmentsApi.create({ title, amount: Number(amount), count: null, start_date: `${from}-01`, note: null, kind: "charity" });
+          setTitle("");
+          setAmount("");
+          onChanged();
+        }}
+        className="flex flex-wrap items-end gap-2"
+      >
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="الصدقة (زي: كفالة يتيم)" className={cls} />
+        <input type="number" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="كل شهر كام" className={`${cls} w-28`} />
+        <label className="grid gap-0.5 text-[11px] text-slate-400">
+          من شهر
+          <input type="month" value={from} onChange={(e) => setFrom(e.target.value)} className={cls} />
+        </label>
+        <button type="submit" disabled={!title.trim() || !amount} className="bg-primary text-white rounded-lg px-4 py-1.5 text-sm font-semibold disabled:opacity-50">
+          أضف صدقة ثابتة
+        </button>
+      </form>
+      {items.length > 0 && (
+        <div className="flex flex-wrap gap-2 text-xs">
+          {items.map((i) => (
+            <span key={i.id} className="rounded-full bg-slate-100 px-3 py-1 flex items-center gap-1.5">
+              {i.title} — {n(i.amount)}
+              <button
+                type="button"
+                aria-label={`امسح ${i.title}`}
+                onClick={async () => {
+                  if (!(await ask(`تمسح الصدقة الثابتة «${i.title}»؟ اللي اتدفع منها قبل كده بيفضل متسجل.`))) return;
+                  await installmentsApi.remove(i.id, false);
+                  onChanged();
+                }}
+                className="text-rose-500"
+              >
+                <Icon name="trash" className="w-3.5 h-3.5" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PayInstallmentDialog({ charity, title, amount, onClose, onPay }: { charity?: boolean; title: string; amount: number; onClose: () => void; onPay: (date: string, method: string) => Promise<void> }) {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const method = "hassan";
   const [error, setError] = useState("");
   const cls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white w-full";
   return (
-    <Modal title={`دفع قسط — ${title}`} onClose={onClose}>
+    <Modal title={`${charity ? "دفع صدقة" : "دفع قسط"} — ${title}`} onClose={onClose}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();

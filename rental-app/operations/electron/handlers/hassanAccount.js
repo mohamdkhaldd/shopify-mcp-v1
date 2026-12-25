@@ -174,8 +174,10 @@ module.exports = function register(db, ipcMain, shared) {
 
   // --- جدول الأقساط: الشهور × كل قسط. كل خانة: ميعاد القسط في الشهر ده (رقمه
   // وقيمته) واتدفع ولا لسه، والإجمالي بيبقى «اتدفع كله» لما كل أقساط الشهر تتدفع ---
-  ipcMain.handle("hassanInstallments:table", (_e, { from, to }) => {
-    const insts = db.prepare("SELECT * FROM hassan_installments ORDER BY id").all();
+  ipcMain.handle("hassanInstallments:table", (_e, { from, to, kind }) => {
+    const insts = db
+      .prepare(`SELECT * FROM hassan_installments WHERE COALESCE(kind, '') ${kind === "charity" ? "=" : "<>"} 'charity' ORDER BY id`)
+      .all();
     const pays = db.prepare("SELECT * FROM hassan_installment_payments").all();
     const ms = monthsBetween(from, to);
     const monthIndex = (m) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;

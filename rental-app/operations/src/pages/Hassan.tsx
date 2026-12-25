@@ -101,6 +101,7 @@ export default function Hassan() {
       {tab === "spending" && (
         <div className="space-y-4">
           <SubTabs value={spend} onChange={setSpend} items={[["personal", "المصروف"], ["charity", "الصدقات"], ["waste", "الهالك"]]} />
+          {spend === "charity" && <InstallmentsTable month={month} kind="charity" />}
           <ExpensesTab month={month} kind={spend} />
         </div>
       )}

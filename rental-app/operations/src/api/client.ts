@@ -918,7 +918,7 @@ export const hassanAccountApi = {
   rentals: (from?: string, to?: string): Promise<HassanRental[]> => invoke("hassanRentals:list", { from, to }),
   saveRental: (r: HassanRental) => invoke("hassanRentals:save", r),
   deleteRental: (id: number) => invoke("hassanRentals:delete", { id }),
-  installmentsTable: (from: string, to: string): Promise<InstallmentsTableData> => invoke("hassanInstallments:table", { from, to }),
+  installmentsTable: (from: string, to: string, kind?: "charity"): Promise<InstallmentsTableData> => invoke("hassanInstallments:table", { from, to, kind }),
 };
 
 export const orderApi = {
@@ -1034,7 +1034,7 @@ export const installmentsApi = {
   /** نسيت الباسورد: بعد باسورد الشركة — يشيله أو يحط واحد جديد */
   resetLock: async (newPin: string | null) => invoke("installments:setLock", { force: true, hash: newPin ? await hashPin(newPin) : null }),
   list: (): Promise<HassanInstallment[]> => invoke("installments:list"),
-  create: (i: { title: string; amount: number; count: number | null; start_date: string; note: string | null }) => invoke("installments:create", i),
+  create: (i: { title: string; amount: number; count: number | null; start_date: string; note: string | null; kind?: "charity" }) => invoke("installments:create", i),
   update: (i: { id: number; title: string; amount: number; count: number | null; start_date: string; note: string | null }) =>
     invoke("installments:update", i),
   remove: (id: number, withPayments: boolean) => invoke("installments:delete", { id, withPayments }),

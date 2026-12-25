@@ -105,7 +105,7 @@ module.exports = function register(db, ipcMain, shared) {
     const cur = today().slice(0, 7);
 
     // الأقساط: قسط الشهر ده بس (اتدفع أو لسه)
-    for (const raw of db.prepare("SELECT * FROM hassan_installments ORDER BY id").all()) {
+    for (const raw of db.prepare("SELECT * FROM hassan_installments WHERE COALESCE(kind, '') <> 'charity' ORDER BY id").all()) {
       const i = installmentState(db, raw);
       const [sy, sm] = i.start_date.split("-").map(Number);
       const [y, m] = month.split("-").map(Number);
