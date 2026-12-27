@@ -34,9 +34,19 @@ async function open(product) {
 }
 
 const NAV = "aside button, aside a, nav button, nav a";
+// التشغيل: القايمة مقفولة ورا ☰ — بنفتحها قبل ما ندوس (التأجير قايمته ظاهرة)
+async function openMenu(win) {
+  const menu = win.getByRole("button", { name: "القايمة" });
+  if ((await menu.isVisible()) && !(await win.locator("aside").first().isVisible())) {
+    await menu.click();
+    await win.waitForTimeout(400);
+  }
+}
 async function visitAll(win) {
+  await openMenu(win);
   const labels = (await win.locator(NAV).allInnerTexts()).map((l) => l.trim()).filter((l) => l && !/خروج|الوضع الليلي|قفل/.test(l));
   for (const l of labels) {
+    await openMenu(win);
     await win.locator(NAV).filter({ hasText: l }).first().click({ timeout: 5000 });
     await win.waitForTimeout(500);
   }
@@ -76,7 +86,7 @@ async function visitAll(win) {
 
   // ---- التشغيل ----
   s = await open("operations");
-  await s.win.waitForSelector(NAV, { timeout: 60000 });
+  await s.win.getByRole("button", { name: "القايمة" }).waitFor({ timeout: 60000 });
   await s.win.waitForTimeout(2500);
   const ops = await visitAll(s.win);
   check(ops.length >= 10, `التشغيل: فتح ${ops.length} صفحة`);
