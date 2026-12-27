@@ -135,7 +135,6 @@ describe("management view", () => {
     expect(v.byEquipment).toEqual([expect.objectContaining({ equipment: "لودر كاتربيلر 950", netPt: egp(13_000) })]);
     expect(v.totals).toMatchObject({ monthNetPt: egp(13_000), managementPt: egp(6_500), releasableManagementPt: egp(3_250) });
     expect(v.expenses).toEqual([expect.objectContaining({ kind: "contract", amount_pt: egp(1_250), code: "ع-2026-001", category: "نقل معدات" })]);
-    expect(v.closable).toBe("2026-10");
     expect(v.management.payableNowPt).toBe(egp(3_250));
   });
 });

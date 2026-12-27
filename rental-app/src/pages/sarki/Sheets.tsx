@@ -10,7 +10,7 @@ type Totals = OpenSarki["client"]["totals"];
 const WEEKDAYS = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 const weekday = (date: string) => WEEKDAYS[new Date(date + "T00:00:00Z").getUTCDay()];
 
-function DayCell({ d, onToggleOff, readOnly }: { d: Day; onToggleOff?: () => void; readOnly: boolean }) {
+function DayCell({ d, onToggleOff, readOnly }: { d: Day; onToggleOff?: () => void; readOnly?: boolean }) {
   const off = !!d.row?.is_day_off;
   return (
     <td>
@@ -58,7 +58,6 @@ const HEAD = (
 /** سركي الشركة — every cell editable, saved on blur. */
 export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki; onSaved: () => void; onError: (m: string) => void; onDeleteDay: (id: number) => void }) {
   const c = v.contract;
-  const ro = v.closed;
   const save = (date: string, patch: Parameters<typeof api.upsertDay>[3]) =>
     api.upsertDay(c.id, date, "client", patch).then(onSaved, (e) => onError(e.message));
   const parse = <T,>(f: () => T, then: (x: T) => void) => {
@@ -82,19 +81,19 @@ export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki
           const base = r?.base_hours_milli ?? 8000;
           return (
             <tr key={d.date} className={off ? "[&>td]:bg-out-soft" : r ? "" : "[&>td]:bg-surface-2/50"}>
-              <DayCell d={d} readOnly={ro} onToggleOff={() => save(d.date, { isDayOff: !off })} />
+              <DayCell d={d} onToggleOff={() => save(d.date, { isDayOff: !off })} />
               <td>
-                <Cell ariaLabel="الموقع" className="w-[150px]" value={r?.site_name ?? ""} disabled={ro || off} onCommit={(x) => save(d.date, { siteName: x.trim() || null })} />
+                <Cell ariaLabel="الموقع" className="w-[150px]" value={r?.site_name ?? ""} disabled={off} onCommit={(x) => save(d.date, { siteName: x.trim() || null })} />
               </td>
               <td className="n">
-                <Cell ariaLabel="الساعات الفعلية" value={milliToHours(r?.actual_hours_milli)} disabled={ro || off} onCommit={(x) => parse(() => hoursToMilli(x), (m) => save(d.date, { actualHoursMilli: m }))} />
+                <Cell ariaLabel="الساعات الفعلية" value={milliToHours(r?.actual_hours_milli)} disabled={off} onCommit={(x) => parse(() => hoursToMilli(x), (m) => save(d.date, { actualHoursMilli: m }))} />
               </td>
               <td className="n">
                 <Cell
                   ariaLabel="أوفر تايم"
                   value={hasOt ? milliToHours(d.overtimeMilli) : ""}
                   placeholder="—"
-                  disabled={ro || off}
+                  disabled={off}
                   onCommit={(x) => parse(() => hoursToMilli(x), (m) => save(d.date, { actualHoursMilli: m == null ? null : base + m }))}
                 />
               </td>
@@ -103,28 +102,28 @@ export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki
                   ariaLabel="سعر ساعة الأوفر"
                   value={hasOt ? ptToInput(r?.overtime_rate_pt) : ""}
                   placeholder={hasOt ? "تلقائي" : "—"}
-                  disabled={ro || off || !hasOt}
+                  disabled={off || !hasOt}
                   onCommit={(x) => parse(() => moneyToPt(x), (pt) => save(d.date, { overtimeRatePt: pt }))}
                 />
               </td>
               <td className="n">
-                <Cell ariaLabel="الساعات الأساسية" value={off ? "" : milliToHours(base)} disabled={ro || off} onCommit={(x) => parse(() => hoursToMilli(x) ?? 8000, (m) => save(d.date, { baseHoursMilli: m }))} />
+                <Cell ariaLabel="الساعات الأساسية" value={off ? "" : milliToHours(base)} disabled={off} onCommit={(x) => parse(() => hoursToMilli(x) ?? 8000, (m) => save(d.date, { baseHoursMilli: m }))} />
               </td>
               <td className="n">
                 <Cell
                   ariaLabel="اليومية"
                   value={ptToInput(r?.day_rate_pt)}
                   placeholder={c.unit === "month" ? "شهري ÷ 30" : ""}
-                  disabled={ro || off}
+                  disabled={off}
                   onCommit={(x) => parse(() => moneyToPt(x), (pt) => save(d.date, { dayRatePt: pt }))}
                 />
               </td>
               <td>
-                <Cell ariaLabel="بيان" className="w-[140px]" value={r?.note ?? ""} placeholder={off ? "السبب" : ""} disabled={ro} onCommit={(x) => save(d.date, { note: x.trim() || null })} />
+                <Cell ariaLabel="بيان" className="w-[140px]" value={r?.note ?? ""} placeholder={off ? "السبب" : ""} onCommit={(x) => save(d.date, { note: x.trim() || null })} />
               </td>
               <td className="n font-bold">
                 {r && !off ? pounds(d.totalPt) : "—"}
-                {r && !ro && (
+                {r && (
                   <button type="button" title="حذف اليوم" onClick={() => onDeleteDay(r.id)} className="no-print ms-2 text-muted hover:text-out align-middle">
                     <Icon name="trash" className="w-3.5 h-3.5" />
                   </button>
@@ -142,7 +141,6 @@ export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki
 /** سركي صاحب المعدة — a copy of the company sheet; only his day rate and overtime rate can change. */
 export function SupplierSheet({ v, onSaved, onError }: { v: OpenSarki; onSaved: () => void; onError: (m: string) => void }) {
   const c = v.contract;
-  const ro = v.closed;
   return (
     <table className="tbl [&_td]:px-2 [&_th]:px-2">
       <thead>
@@ -167,7 +165,7 @@ export function SupplierSheet({ v, onSaved, onError }: { v: OpenSarki; onSaved: 
                     ariaLabel="سعر ساعة الأوفر لصاحب المعدة"
                     value={ptToInput(r?.overtime_rate_pt)}
                     placeholder={`تلقائي ${(Math.trunc(otRate) / 100).toLocaleString("en-US")}`}
-                    disabled={ro}
+                   
                     onCommit={(x) => {
                       try {
                         api.upsertDay(c.id, d.date, "supplier", { overtimeRatePt: moneyToPt(x) }).then(onSaved, (e) => onError(e.message));
@@ -186,7 +184,7 @@ export function SupplierSheet({ v, onSaved, onError }: { v: OpenSarki; onSaved: 
                     ariaLabel="يومية صاحب المعدة"
                     value={ptToInput(r.day_rate_pt)}
                     placeholder={c.unit === "month" ? "شهري ÷ 30" : ""}
-                    disabled={ro}
+                   
                     onCommit={(x) => {
                       try {
                         api.upsertDay(c.id, d.date, "supplier", { dayRatePt: moneyToPt(x) }).then(onSaved, (e) => onError(e.message));

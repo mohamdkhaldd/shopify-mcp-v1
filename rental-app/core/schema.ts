@@ -406,7 +406,7 @@ export const FINANCIAL_TABLES = [
   "month_closes",
 ];
 
-/** Tables whose rows carry a `date` and must not change inside a closed month. */
+/** Tables whose rows carry a `date` (older versions locked them per closed month). */
 const DATED_TABLES = [
   "work_logs",
   "client_payments",
@@ -440,28 +440,16 @@ export const DEFAULT_RATES: Record<string, number> = {
 const columnsOf = (db: Db, t: string): string[] => db.prepare(`PRAGMA table_info(${t})`).all().map((c: any) => c.name);
 
 function installGuards(db: Db) {
-  const closed = (expr: string) => `EXISTS (SELECT 1 FROM month_closes WHERE month = substr(${expr}, 1, 7))`;
   // true when an UPDATE changes more than the sync engine's global row id (gid)
   const realChange = (t: string) =>
     columnsOf(db, t)
       .filter((c) => c !== "gid")
       .map((c) => `NEW.${c} IS NOT OLD.${c}`)
       .join(" OR ");
-  for (const t of DATED_TABLES) {
-    db.exec(`
-      DROP TRIGGER IF EXISTS lock_ins_${t};
-      CREATE TRIGGER lock_ins_${t} BEFORE INSERT ON ${t} WHEN ${closed("NEW.date")}
-      BEGIN SELECT RAISE(ABORT, 'الشهر ده اتقفل — التصحيح بيتعمل بتسوية في شهر مفتوح'); END;
-      DROP TRIGGER IF EXISTS lock_upd_${t};
-      CREATE TRIGGER lock_upd_${t} BEFORE UPDATE ON ${t} WHEN (${closed("OLD.date")} OR ${closed("NEW.date")}) AND (${realChange(t)})
-      BEGIN SELECT RAISE(ABORT, 'الشهر ده اتقفل — التصحيح بيتعمل بتسوية في شهر مفتوح'); END;
-    `);
-  }
-  db.exec(`
-    DROP TRIGGER IF EXISTS lock_ins_adjustments;
-    CREATE TRIGGER lock_ins_adjustments BEFORE INSERT ON adjustments WHEN EXISTS (SELECT 1 FROM month_closes WHERE month = NEW.applied_month)
-    BEGIN SELECT RAISE(ABORT, 'التسوية لازم تتسجل في شهر مفتوح'); END;
-  `);
+  // مفيش قفل شهر: أي شهر يتعدل. بنشيل حمايات القفل من قواعد البيانات القديمة
+  // (والجدول month_closes بيفضل زي ما هو، بس مبقاش ليه أي تأثير).
+  for (const t of DATED_TABLES) db.exec(`DROP TRIGGER IF EXISTS lock_ins_${t}; DROP TRIGGER IF EXISTS lock_upd_${t};`);
+  db.exec("DROP TRIGGER IF EXISTS lock_ins_adjustments; DROP TRIGGER IF EXISTS lock_ins_rate_settings;");
   for (const t of FINANCIAL_TABLES) {
     const changed = columnsOf(db, t)
       .filter((c) => !["note", "deleted_at", "delete_reason", "gid", "delivered_at"].includes(c)) // gid: the sync engine's global row id; delivered_at: "الفلوس وصلت الخزنة"
@@ -473,11 +461,8 @@ function installGuards(db: Db) {
       BEGIN SELECT RAISE(ABORT, 'الحركات المالية مبتتعدلش — اعمل إلغاء (حركة عكسية) وسجّل الصح'); END;
     `);
   }
-  // a percentage change can only start in an open month, and is never edited afterwards
+  // a percentage change is never edited afterwards
   db.exec(`
-    DROP TRIGGER IF EXISTS lock_ins_rate_settings;
-    CREATE TRIGGER lock_ins_rate_settings BEFORE INSERT ON rate_settings WHEN ${closed("NEW.effective_from")}
-    BEGIN SELECT RAISE(ABORT, 'مينفعش تغيّر نسبة في شهر اتقفل'); END;
     DROP TRIGGER IF EXISTS immutable_rate_settings;
     CREATE TRIGGER immutable_rate_settings BEFORE UPDATE ON rate_settings WHEN ${realChange("rate_settings")}
     BEGIN SELECT RAISE(ABORT, 'النسب مبتتعدلش — ضيف نسبة جديدة بتاريخ سريان جديد'); END;

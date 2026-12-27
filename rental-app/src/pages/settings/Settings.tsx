@@ -3,7 +3,7 @@ import { api, appApi, isTablet, isWeb, licenseApi, LicenseStatus, SettingsView, 
 import { Button, ErrorBox, Loading, Note, PageHeader, Panel } from "../../components/ui";
 import { Labeled, TextInput } from "../../components/Field";
 import { syncLine, useSyncStatus } from "../../components/Sync";
-import { monthLabel, percentFromBp } from "../../utils/format";
+import { percentFromBp } from "../../utils/format";
 
 const toBp = (t: string) => {
   const n = Number(t.trim().replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c))).replace("٫", "."));
@@ -145,7 +145,7 @@ function Rates({ v, onSaved }: { v: SettingsView; onSaved: () => void }) {
         </table>
       </div>
       <Note>
-        مينفعش نسبة جديدة تبتدي في شهر اتقفل{v.lastClosedMonth ? ` (آخر شهر اتقفل: ${monthLabel(v.lastClosedMonth)})` : ""}. الأفضل تبتدي أول الشهر.
+        الأفضل النسبة الجديدة تبتدي أول الشهر.
       </Note>
     </Panel>
   );

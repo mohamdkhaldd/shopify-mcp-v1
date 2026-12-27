@@ -5,7 +5,6 @@ import { createClient, createContract, createEquipment, createExpenseCategory, c
 import { applyOvertime, clearRange, fillRange } from "../core/services/sarki";
 import { recordCapital, recordClientPayment, recordExpense, recordPayout, recordSupplierDeduction, recordSupplierPayment, recordTaxPayment } from "../core/services/ledger";
 import { computeBooks } from "../core/services/books";
-import { closeMonth } from "../core/services/close";
 import { supplierStatement, clientStatement } from "../core/services/reports";
 
 const E = (pt: number) => pt / 100;
@@ -88,7 +87,6 @@ it("3-month scenario", () => {
   recordExpense(db, { kind: "general", categoryId: rent, date: "2026-09-01", amountPt: egp(5000), note: "إيجار المكتب — أغسطس" });
   recordExpense(db, { kind: "contract", contractId: c3, categoryId: transport, date: "2026-09-01", amountPt: egp(2500), note: "نقل الونش للموقع" });
   recordExpense(db, { kind: "contract", contractId: c4, categoryId: transport, date: "2026-09-01", amountPt: egp(1800), note: "نقل البلدوزر للموقع" });
-  closeMonth(db, "2026-08", "2026-09-02");
   log("2026-09-02", "close-july");
   const firstMonthInvoices = jul.contracts.reduce((t: number, r: any) => t + r.invoiceTotalPt, 0);
   out.firstMonthInvoices = E(firstMonthInvoices);
@@ -119,7 +117,6 @@ it("3-month scenario", () => {
   // ===== September =====
   recordCapital(db, { investorId: khaled, kind: "deposit", date: "2026-10-01", amountPt: egp(100_000), note: "زيادة رأس المال" });
   recordExpense(db, { kind: "general", categoryId: rent, date: "2026-10-01", amountPt: egp(5000), note: "إيجار المكتب — سبتمبر" });
-  closeMonth(db, "2026-09", "2026-10-02");
   recordClientPayment(db, { clientId: hossam, date: "2026-10-02", amountPt: egp(110_000), note: "كاش" });
   recordClientPayment(db, { clientId: amal, date: "2026-10-04", amountPt: egp(200_000), note: "شيك" });
   recordSupplierPayment(db, { supplierId: sayed, date: "2026-10-05", amountPt: egp(120_000), note: "حساب أغسطس" });

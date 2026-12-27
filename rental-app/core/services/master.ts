@@ -214,7 +214,7 @@ export interface ContractPatch {
 /**
  * تعديل عقد موجود (البداية، النهاية، الموقع، السعرين) — اللي متبعتش بيفضل زي ما هو.
  * مبيسمحش بحاجة تبوّظ اللي متسجل: البداية متتأخرش عن أول يوم في السركي، والنهاية
- * متتقدمش عن آخر يوم، والسعر ميتغيرش لو فيه أيام في شهر مقفول (غيّره من يوم معين من السركي).
+ * متتقدمش عن آخر يوم.
  */
 export function updateContract(db: Db, id: number, p: ContractPatch) {
   const c = db.prepare("SELECT start_date, end_date, status, unit, client_rate_pt, supplier_rate_pt, site_name FROM contracts WHERE id = ? AND deleted_at IS NULL").get(id) as
@@ -230,17 +230,7 @@ export function updateContract(db: Db, id: number, p: ContractPatch) {
   const span = db.prepare("SELECT MIN(date) AS first, MAX(date) AS last FROM work_logs WHERE contract_id = ? AND deleted_at IS NULL").get(id) as { first: string | null; last: string | null };
   if (span.first && start > span.first) throw new UserError(`فيه أيام متسجلة في السركي من ${span.first} — البداية متنفعش تبقى بعدها`);
   if (span.last && end != null && end < span.last) throw new UserError(`فيه أيام متسجلة في السركي لحد ${span.last} — النهاية متنفعش تبقى قبلها`);
-  const rateChanged =
-    (p.clientRatePt !== undefined && p.clientRatePt !== c.client_rate_pt) ||
-    (p.supplierRatePt !== undefined && p.supplierRatePt !== c.supplier_rate_pt) ||
-    (p.unit !== undefined && p.unit !== c.unit);
   for (const r of [p.clientRatePt, p.supplierRatePt]) if (r !== undefined && !(r > 0)) throw new UserError("السعر لازم يبقى أكبر من صفر");
-  if (rateChanged) {
-    const locked = db
-      .prepare("SELECT 1 FROM work_logs w JOIN month_closes m ON m.month = substr(w.date, 1, 7) WHERE w.contract_id = ? AND w.deleted_at IS NULL LIMIT 1")
-      .get(id);
-    if (locked) throw new UserError("العقد ده ليه أيام في شهر مقفول — السعر الجديد غيّره من يوم معين من السركي (أدوات ← السعر من يوم لـ يوم)");
-  }
   db.prepare(
     `UPDATE contracts SET start_date = ?, end_date = ?, status = ?, site_name = ?, unit = ?, client_rate_pt = ?, supplier_rate_pt = ? WHERE id = ?`,
   ).run(

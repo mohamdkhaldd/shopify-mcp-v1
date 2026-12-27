@@ -67,7 +67,6 @@ function SarkiReview({ r, onDone, onCancel }: { r: SarkiRead; onDone: (msg: stri
   }, [r.contractId, r.month]);
   if (problem) return <div className="text-sm font-semibold text-out">{problem}</div>;
   if (!v) return <div className="text-sm text-muted">بيجهز السركي…</div>;
-  if (v.closed) return <div className="text-sm font-semibold text-out">شهر {r.month} مقفول — مينفعش يتسجل عليه أيام</div>;
   // السركي بيفتح أقرب شهر للعقد لو الشهر المطلوب برا مدته — ساعتها منسجلش على شهر غلط
   if (v.month !== r.month)
     return (
@@ -155,7 +154,7 @@ const EXAMPLES = [
   "غيّر تليفون صاحب المعدة محمد علي لـ 01012345678",
 ];
 
-const PASSWORD_FNS = new Set(["delete", "closeMonth", "setRates", "setWithholding", "adjustment"]);
+const PASSWORD_FNS = new Set(["delete", "setRates", "setWithholding"]);
 const needsPassword = (actions?: AssistantAction[], shell?: string) => shell === "resetCompany" || !!actions?.some((a) => a.type === "delete" || (a.type === "call" && PASSWORD_FNS.has(String(a.fn))));
 const isDelete = (actions?: AssistantAction[]) => !!actions?.some((a) => a.type === "delete" || (a.type === "call" && a.fn === "delete"));
 

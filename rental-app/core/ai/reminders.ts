@@ -3,7 +3,7 @@ import { computeBooks } from "../services/books";
 import { remindersList } from "../services/team";
 
 // التذكيرات اللي المساعد بيقولها لوحده أول ما الصفحة تفتح (من غير ذكاء اصطناعي — من الأرقام بس):
-// سركي مش متسجل، شهر فات ومتقفلش، شركة متأخرة في الدفع، الخزنة بالسالب.
+// سركي مش متسجل، شركة متأخرة في الدفع، الخزنة بالسالب.
 // كل تذكير معاه «ask» = الكلام اللي بيتبعت للمساعد لو دوست عليه.
 
 export interface Reminder {
@@ -11,8 +11,6 @@ export interface Reminder {
   ask: string;
 }
 
-const AR_MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-const monthName = (m: string) => `${AR_MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 const dm = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}`;
 
@@ -36,16 +34,6 @@ export function assistantReminders(db: Db, now = today()): Reminder[] {
       ask: `سركي ${c.equipment} عند ${c.client} — سجّل الأيام اللي فاتت (اسألني اشتغلت من امتى لامتى)`,
     });
   }
-  // ٢) الشهر اللي فات لسه مفتوح (بعد يوم ٥)
-  const prev = (() => {
-    const y = Number(now.slice(0, 4));
-    const m = Number(now.slice(5, 7));
-    return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
-  })();
-  const hadWork = db.prepare("SELECT 1 FROM work_logs WHERE deleted_at IS NULL AND substr(date, 1, 7) = ? LIMIT 1").get(prev);
-  const closed = db.prepare("SELECT 1 FROM month_closes WHERE month = ?").get(prev);
-  if (hadWork && !closed && Number(now.slice(8, 10)) >= 5)
-    out.push({ text: `شهر ${monthName(prev)} لسه متقفلش`, ask: `راجع معايا حسابات ${monthName(prev)} (مين ليه ومين عليه) وقولّي لو كله تمام نقفله` });
   // ٣) الخزنة بالسالب
   if (computeBooks(db, now).treasury.balancePt < 0) out.push({ text: "الخزنة بالسالب — فيه فلوس طلعت أكتر من اللي دخل", ask: "الخزنة بالسالب ليه؟ وريني آخر الحركات" });
   // ٤) اللي الشركاء طلبوا يتفكروا بيه («فكّرني يوم كذا»): من قبلها بـ ٣ أيام ولحد ما تخلص

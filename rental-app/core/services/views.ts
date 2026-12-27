@@ -16,15 +16,14 @@ export function asOfForMonth(month: string, now: string = today()) {
   return month < monthOf(now) ? lastDayOf(month) : now;
 }
 
-/** كل الشهور من أول شهر فيه بيانات لحد شهر النهارده، والمقفول منها. */
-function allMonthsUntil(db: Db, from: string, to: string) {
-  const closed = new Set((db.prepare("SELECT month FROM month_closes").all() as { month: string }[]).map((r) => r.month));
-  const out: { month: string; closed: boolean }[] = [];
+/** كل الشهور من أول شهر فيه بيانات لحد شهر النهارده. */
+function allMonthsUntil(from: string, to: string) {
+  const out: { month: string }[] = [];
   let [y, m] = (from < to ? from : to).split("-").map(Number);
   const [ty, tm] = to.split("-").map(Number);
   while (y < ty || (y === ty && m <= tm)) {
     const key = `${y}-${String(m).padStart(2, "0")}`;
-    out.push({ month: key, closed: closed.has(key) });
+    out.push({ month: key });
     if (++m > 12) [y, m] = [y + 1, 1];
   }
   return out;
@@ -65,8 +64,7 @@ export function dashboardView(db: Db, month: string = monthOf(today()), now: str
     month,
     asOf,
     // كل الشهور لحد النهارده (مش لحد الشهر المختار بس) — عشان ترجع لأي شهر من نفس الصفحة
-    months: allMonthsUntil(db, books.months[0]?.month ?? monthOf(now), monthOf(now)),
-    closed: !!m?.closed,
+    months: allMonthsUntil(books.months[0]?.month ?? monthOf(now), monthOf(now)),
     kpis: {
       balancePt: d.treasury.balancePt,
       availablePt: d.treasury.availablePt,
@@ -143,7 +141,6 @@ export function sarkiView(db: Db, contractId?: number, month?: string, now: stri
   const m = month && months.includes(month) ? month : months.includes(monthOf(now)) ? monthOf(now) : months[months.length - 1];
   const client = getSheet(db, id, m, "client");
   const supplier = getSheet(db, id, m, "supplier");
-  const closed = !!db.prepare("SELECT 1 FROM month_closes WHERE month = ?").get(m);
   return {
     contracts,
     contract: {
@@ -167,7 +164,6 @@ export function sarkiView(db: Db, contractId?: number, month?: string, now: stri
     },
     month: m,
     months,
-    closed,
     client: { days: client.days, totals: client.totals },
     supplier: { days: supplier.days, totals: supplier.totals },
   };
@@ -271,7 +267,6 @@ export function clientsView(db: Db, clientId?: number, now: string = today()) {
   const id = clientId && clients.some((c) => c.id === clientId) ? clientId : clients[0]?.id;
   if (!id) return { list, selected: null };
   const st = clientStatement(db, id, now, books);
-  const closedMonths = new Set((db.prepare("SELECT month FROM month_closes").all() as { month: string }[]).map((r) => r.month));
   const contracts = (
     db
       .prepare(
@@ -300,7 +295,6 @@ export function clientsView(db: Db, clientId?: number, now: string = today()) {
         ...i,
         code: code.get(i.contractId) ?? "",
         equipment: equipment.get(i.contractId) ?? "",
-        monthClosed: closedMonths.has(i.month),
         status: i.totalPt < 0 ? ("credit" as const) : i.openPt <= 0 ? ("paid" as const) : i.collectedPt + i.creditedPt > 0 ? ("partial" as const) : ("unpaid" as const),
       })),
       payments: st.payments,
@@ -381,8 +375,6 @@ export function managementView(db: Db, month?: string, now: string = today()) {
   ).map((p) => ({ id: p.id, date: p.date, contractId: null, amountPt: p.amount_pt, note: [p.manager_name, p.note].filter(Boolean).join(" — ") || null }));
   const managerLists = contractManagers(db);
 
-  // months close in order, and only after they end
-  const closable = books.months.find((x) => !x.closed && x.month < monthOf(now))?.month ?? null;
   const adjustments = db
     .prepare(
       `SELECT a.id, a.applied_month, a.target_month, a.kind, a.amount_pt, a.reason, c.code FROM adjustments a JOIN contracts c ON c.id = a.contract_id
@@ -392,8 +384,7 @@ export function managementView(db: Db, month?: string, now: string = today()) {
 
   return {
     month: m?.month ?? monthOf(now),
-    months: books.months.map((x) => ({ month: x.month, closed: x.closed })),
-    closed: !!m?.closed,
+    months: books.months.map((x) => ({ month: x.month })),
     rates: m?.rates ?? null,
     taxLabel: taxLabelOf(m?.rates),
     rows,
@@ -419,7 +410,6 @@ export function managementView(db: Db, month?: string, now: string = today()) {
     history: books.months
       .map((x) => ({
         month: x.month,
-        closed: x.closed,
         netPt: x.monthNetPt,
         carryInPt: x.carryInPt ?? 0,
         managementPt: x.distribution.managementPt,
@@ -428,9 +418,7 @@ export function managementView(db: Db, month?: string, now: string = today()) {
       .reverse(),
     management: { ...books.management, payableNowPt: Math.max(0, books.management.releasablePt - books.management.paidPt) },
     payouts,
-    closable,
     adjustments,
-    closedMonths: books.months.filter((x) => x.closed).map((x) => x.month),
   };
 }
 
@@ -490,7 +478,7 @@ export function investorsView(db: Db, month?: string, now: string = today()) {
   const totalAccrued = books.investors.reduce((s, i) => s + i.accruedPt, 0);
   return {
     month: m?.month ?? monthOf(now),
-    months: books.months.map((x) => ({ month: x.month, closed: x.closed })),
+    months: books.months.map((x) => ({ month: x.month })),
     investors: books.investors.map((i) => ({ ...i, phone: phones.get(i.investorId) ?? null })),
     totals: {
       capitalPt: books.capital.totalPt,
@@ -502,7 +490,7 @@ export function investorsView(db: Db, month?: string, now: string = today()) {
       payableNowPt: books.investors.reduce((s, i) => s + i.payableNowPt, 0),
     },
     month_: m
-      ? { poolPt: m.distribution.investorsPoolPt, remainderToManagementPt: m.distribution.remainderToManagementPt, releasablePt: [...m.releasableByInvestor.values()].reduce((s, v) => s + v, 0), closed: m.closed }
+      ? { poolPt: m.distribution.investorsPoolPt, remainderToManagementPt: m.distribution.remainderToManagementPt, releasablePt: [...m.releasableByInvestor.values()].reduce((s, v) => s + v, 0) }
       : null,
     split,
     movements: movements.map((c) => ({ ...c, name: names.get(c.investor_id) ?? "" })).reverse(),
@@ -739,7 +727,6 @@ export function settingsView(db: Db, now: string = today()) {
   const byDate = new Map<string, Record<string, number>>();
   for (const r of rows) byDate.set(r.effective_from, { ...(byDate.get(r.effective_from) ?? {}), [r.key]: r.value_bp });
   const at = (key: string, date: string) => rows.find((r) => r.key === key && r.effective_from <= date)?.value_bp ?? 0;
-  const closed = (db.prepare("SELECT month FROM month_closes ORDER BY month DESC LIMIT 1").get() as { month: string } | undefined)?.month ?? null;
   return {
     plan: { key: usage.plan?.key ?? null, label: usage.plan?.label ?? null, limit: usage.limit, used: usage.used, prices: PLANS.map((p) => ({ key: p.key as string, label: p.label as string, max: p.max as number | null, pricePerMonth: p.pricePerMonth as number })) },
     current: { vat: at("vat", now), tax5: at("tax5", now), management: at("management_share", now), investors: at("investors_share", now), wht: withholdingAt(db, now) },
@@ -751,7 +738,6 @@ export function settingsView(db: Db, now: string = today()) {
       management_share: v.management_share as number | undefined,
       investors_share: v.investors_share as number | undefined,
     })),
-    lastClosedMonth: closed,
   };
 }
 

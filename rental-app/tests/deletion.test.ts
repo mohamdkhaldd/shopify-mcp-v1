@@ -4,7 +4,6 @@ import { createClient, createContract, createEquipment, createInvestor, createSu
 import { fillRange, getSheet } from "../core/services/sarki";
 import { recordCapital, recordClientPayment, recordExpense, recordSupplierPayment } from "../core/services/ledger";
 import { computeBooks } from "../core/services/books";
-import { closeMonth } from "../core/services/close";
 import { deleteEntity, deletePreview, restoreDeleted } from "../core/services/deletion";
 
 function setup() {
@@ -71,13 +70,5 @@ describe("delete with confirmation", () => {
     expect(getSheet(db, contract, "2026-10", "supplier").totals.workedDays).toBe(29);
     fillRange(db, contract, "client", "2026-10-05", "2026-10-05", {});
     expect(getSheet(db, contract, "2026-10", "supplier").totals.workedDays).toBe(30);
-  });
-
-  it("anything in a closed month is refused with a clear reason", () => {
-    const { db, pay, contract } = setup();
-    closeMonth(db, "2026-10", "2026-11-02");
-    expect(deletePreview(db, "client_payments", pay).blocked).toMatch(/أكتوبر 2026/);
-    expect(() => deleteEntity(db, "client_payments", pay)).toThrow(/شهر مقفول/);
-    expect(() => deleteEntity(db, "contracts", contract)).toThrow(/شهر مقفول/);
   });
 });

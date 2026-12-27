@@ -21,7 +21,6 @@ export const WRITE_CATALOG: Record<string, string> = {
   reopenContract: "رجّع العقد شغال: {id: contractId}",
   renameContract: "اسم للعقد: {id: contractId, name}",
   setContractManagers: "شركاء الإدارة في العقد ونسبهم: {contractId, managers:[{name, shareBp}]} (مجموع النسب ١٠٠)",
-  adjustment: 'تسوية لشهر مقفول: {targetMonth:"YYYY-MM", contractId, kind:"client_base"|"supplier_cost", amountPt (بالسالب لو تقليل), reason}',
   // أصحاب المعدات والمعدات
   createSupplier: "صاحب معدة جديد: {name, phone?}",
   updateSupplier: "تعديل صاحب معدة: {id, name, phone?}",
@@ -42,7 +41,6 @@ export const WRITE_CATALOG: Record<string, string> = {
   createExpenseCategory: "بند مصروف جديد: {name}",
   expense: 'مصروف (هالك): {kind:"contract"|"general", contractId? (لو contract), categoryId?, date, amountPt, note?, paidBy? (شريك دفع من جيبه), account?}',
   managementPayout: "صرف من نصيب الإدارة: {date, amountPt, note?, managerName?, account?}",
-  closeMonth: 'قفل الشهر (مبيترجعش): {month:"YYYY-MM"}',
   // المستثمرين
   createInvestor: "مستثمر جديد: {name, phone?} — ولو قال إنه حط فلوس: ابعت بعدها في نفس الرد capital {investorId, kind:\"deposit\", date, amountPt}",
   updateInvestor: "تعديل مستثمر: {id, name, phone?}",
@@ -95,9 +93,9 @@ export const READ_CATALOG: Record<string, string> = {
 };
 
 /** الحاجات دي محتاجة باسورد الشركة (مسح، أو حاجة مبترجعش). */
-export const PASSWORD_CALLS = new Set(["delete", "closeMonth", "setRates", "setWithholding", "adjustment", "resetCompany"]);
+export const PASSWORD_CALLS = new Set(["delete", "setRates", "setWithholding", "resetCompany"]);
 /** ومبتترجعش من سجل التعديلات */
-export const NOT_UNDOABLE_CALLS = new Set(["closeMonth", "adjustment", "setRates", "setWithholding", "resetCompany"]);
+export const NOT_UNDOABLE_CALLS = new Set(["setRates", "setWithholding", "resetCompany"]);
 /** دول البرنامج نفسه بيعملهم (مش دوال البيانات): التصفير والنسخة الاحتياطية — كل واحدة لوحدها */
 export const SHELL_CALLS = new Set(["resetCompany", "backupNow"]);
 

@@ -118,7 +118,7 @@ function EditContract({ c, onClose, onDone, onError }: { c: OpenSarki["contract"
           <TextInput value={site} onChange={(e) => setSite(e.target.value)} />
         </Labeled>
       </div>
-      <p className="mt-2 text-xs text-muted">السعر الجديد بيمشي على الأيام اللي مفيهاش سعر مكتوب لوحدها. لو فيه أيام في شهر مقفول، غيّر السعر من يوم معين من «أدوات».</p>
+      <p className="mt-2 text-xs text-muted">السعر الجديد بيمشي على الأيام اللي مفيهاش سعر مكتوب لوحدها.</p>
     </Modal>
   );
 }
@@ -207,11 +207,6 @@ function ContractPanel({ v, onDelete, onDone, onError, reload }: { v: OpenSarki;
         <Fact label="لصاحب المعدة">{pounds(v.supplier.totals.totalPt)}</Fact>
         <Fact label="الفرق (قبل الـ ٥٪ والمصروفات)">{pounds(t.totalPt - v.supplier.totals.totalPt)}</Fact>
       </div>
-      {v.closed && (
-        <div className="no-print px-4 py-2.5 border-b border-line bg-amber-soft font-semibold text-sm">
-          شهر {monthLabel(v.month)} اتقفل — السركي بتاعه للقراية بس. أي تصحيح بيتعمل بتسوية في شهر مفتوح.
-        </div>
-      )}
       <div className="no-print flex gap-1 border-b border-line px-3">
         {(
           [
@@ -226,8 +221,8 @@ function ContractPanel({ v, onDelete, onDone, onError, reload }: { v: OpenSarki;
       </div>
       {tab === "client" ? (
         <>
-          {!v.closed && <ReadPhoto key={`read-${c.id}-${v.month}`} v={v} onDone={onDone} onError={onError} />}
-          {!v.closed && <ClientBulk key={`${c.id}-${v.month}`} v={v} onDone={onDone} onError={onError} />}
+          <ReadPhoto key={`read-${c.id}-${v.month}`} v={v} onDone={onDone} onError={onError} />
+          <ClientBulk key={`${c.id}-${v.month}`} v={v} onDone={onDone} onError={onError} />
           <div className="overflow-x-auto">
             <ClientSheet v={v} onSaved={reload} onError={onError} onDeleteDay={(id) => onDelete({ entity: "work_logs", id })} />
           </div>
@@ -235,7 +230,7 @@ function ContractPanel({ v, onDelete, onDone, onError, reload }: { v: OpenSarki;
         </>
       ) : (
         <>
-          {!v.closed && <SupplierBulk key={`${c.id}-${v.month}`} v={v} onDone={onDone} onError={onError} />}
+          <SupplierBulk key={`${c.id}-${v.month}`} v={v} onDone={onDone} onError={onError} />
           <div className="overflow-x-auto">
             <SupplierSheet v={v} onSaved={reload} onError={onError} />
           </div>

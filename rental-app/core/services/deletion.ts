@@ -4,7 +4,6 @@ import { formatPounds } from "../calc/money";
 // "حذف" with a confirmation that lists everything that goes with it. Nothing
 // is physically removed: rows get deleted_at (one batch id per delete) so they
 // leave every list and total, stay in the activity log, and can be restored.
-// Anything dated in a closed month is refused — that's what adjustments are for.
 
 export type Deletable =
   | "client_payments"
@@ -141,26 +140,20 @@ function targetsOf(db: Db, entity: Deletable, id: number): Target[] {
   return [];
 }
 
-const MONTHS = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
-const monthName = (m: string) => `${MONTHS[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}`;
 
 /** What the confirmation dialog shows: "هتحذف كذا وكذا — موافق؟" */
 export function deletePreview(db: Db, entity: Deletable, id: number) {
   const targets = targetsOf(db, entity, id);
   if (!targets.length) throw new UserError("الحاجة دي مش موجودة أو اتحذفت قبل كده");
-  const closed = new Set(db.prepare("SELECT month FROM month_closes").all().map((r: any) => r.month));
-  const lockedMonths = [...new Set(targets.filter((t) => t.date && closed.has(t.date.slice(0, 7))).map((t) => t.date!.slice(0, 7)))].sort();
   return {
     items: targets.map((t) => t.label).filter(Boolean),
     count: targets.length,
-    blocked: lockedMonths.length ? `فيه حاجات في شهر مقفول (${lockedMonths.map(monthName).join("، ")}) — مينفعش تتحذف. اعمل تسوية بدل كده.` : null,
   };
 }
 
 /** Deletes after the user confirmed the preview. Returns the batch id used to restore it. */
 export function deleteEntity(db: Db, entity: Deletable, id: number, reason = "حذف من البرنامج") {
-  const preview = deletePreview(db, entity, id);
-  if (preview.blocked) throw new UserError(preview.blocked);
+  deletePreview(db, entity, id); // بيرمي غلطة لو الحاجة مش موجودة
   const batch = `${new Date().toISOString()}#${Math.random().toString(36).slice(2, 8)}`;
   db.transaction(() => {
     for (const t of targetsOf(db, entity, id)) {

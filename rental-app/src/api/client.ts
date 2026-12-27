@@ -63,7 +63,6 @@ async function call<T>(fn: string, args: unknown = {}): Promise<T> {
 export interface DeletePreview {
   items: string[];
   count: number;
-  blocked: string | null;
 }
 
 export const api = {
@@ -132,8 +131,6 @@ export const api = {
     call<number>("expense", v),
   managementPayout: (v: { date: string; amountPt: number; note?: string; managerName?: string | null; confirmNegative?: boolean } & Money) => call<number>("managementPayout", v),
   setContractManagers: (v: { contractId: number; managers: { name: string; shareBp: number }[] }) => call("setContractManagers", v),
-  closeMonth: (month: string) => call<void>("closeMonth", { month }),
-  adjustment: (v: { targetMonth: string; contractId: number; kind: "client_base" | "supplier_cost"; amountPt: number; reason: string }) => call<number>("adjustment", v),
   investors: (month?: string) => call<InvestorsView>("investors", { month }),
   createInvestor: (name: string, phone?: string) => call<number>("createInvestor", { name, phone }),
   updateInvestor: (id: number, name: string, phone?: string | null) => call("updateInvestor", { id, name, phone }),

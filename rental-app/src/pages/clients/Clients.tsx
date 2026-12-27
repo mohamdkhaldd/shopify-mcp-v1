@@ -100,7 +100,7 @@ function Invoices({ s }: { s: Selected }) {
             const [label, tone] = STATUS[i.status];
             return (
               <tr key={`${i.contractId}-${i.month}`}>
-                <td>{i.serial ? <Code>{i.serial}</Code> : <span className="text-muted text-xs" title="الفاتورة بتاخد رقم لما الشهر يتقفل">لسه</span>}</td>
+                <td>{i.serial ? <Code>{i.serial}</Code> : <span className="text-muted text-xs">—</span>}</td>
                 <td>{monthLabel(i.month)}</td>
                 <td title={i.equipment}>
                   <Code>{i.code}</Code>

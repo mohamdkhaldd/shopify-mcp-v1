@@ -320,7 +320,6 @@ export default function Investors() {
             {[...v.months].reverse().map((m) => (
               <option key={m.month} value={m.month}>
                 {monthLabel(m.month)}
-                {m.closed ? " (مقفول)" : ""}
               </option>
             ))}
           </Select>

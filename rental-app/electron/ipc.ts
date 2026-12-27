@@ -3,7 +3,6 @@ import { Db, UserError } from "../core/db";
 import { clientsView, contractOptions, dashboardView, investorsView, managementView, sarkiView, settingsView, suppliersView, taxView, TreasuryFilters, treasuryView } from "../core/services/views";
 import { activityView, runAction, undoAction } from "../core/services/activity";
 import { formatPounds } from "../core/calc/money";
-import { closeMonth, recordAdjustment } from "../core/services/close";
 import { today } from "../core/db";
 import { deleteEntity, deletePreview, restoreDeleted } from "../core/services/deletion";
 import { createClient, createEquipment, createExpenseCategory, createInvestor, createSupplier, setRates, setWithholding, updateInvestor, newContract, NewContractInput, setClientTaxes, updateClient, updateEquipment, updateSupplier, endContract, reopenContract, renameContract, updateContract, ContractPatch } from "../core/services/master";
@@ -109,12 +108,6 @@ export function makeRegistry(db: Db) {
     managementPayout: (a: { date: string; amountPt: number; note?: string; managerName?: string | null; confirmNegative?: boolean } & Money) =>
       recordPayout(db, { ...a, payee: "management" }, { confirmNegative: a.confirmNegative }),
     setContractManagers: (a: { contractId: number; managers: ManagerShare[] }) => setContractManagers(db, a.contractId, a.managers),
-    closeMonth: (a: { month: string }) => {
-      closeMonth(db, a.month, today());
-    },
-    adjustment: (a: { targetMonth: string; contractId: number; kind: "client_base" | "supplier_cost"; amountPt: number; reason: string }) =>
-      recordAdjustment(db, { ...a, appliedMonth: today().slice(0, 7) }),
-
     // المستثمرين
     investors: (a: { month?: string }) => investorsView(db, a.month),
     createInvestor: (a: { name: string; phone?: string }) => createInvestor(db, a),
@@ -265,10 +258,6 @@ function labelFor(db: Db, fn: string, a: any): string | null {
       const c = db.prepare("SELECT code FROM contracts WHERE id = ?").get(a.contractId) as { code: string } | undefined;
       return `شركاء الإدارة في العقد ${c?.code ?? ""}`;
     }
-    case "closeMonth":
-      return `قفل شهر ${a.month}`;
-    case "adjustment":
-      return `تسوية ${egp(a.amountPt)} — ${a.reason}`;
     case "createInvestor":
       return `مستثمر جديد: ${a.name}`;
     case "updateInvestor":
@@ -328,10 +317,7 @@ function assistantCalls(db: Db, withPassword: boolean): CallRunner {
     // التاريخ مش متقال = النهارده
     if (!args.date && /\bdate\b/.test(WRITE_CATALOG[fn as keyof typeof WRITE_CATALOG])) args.date = today();
     const label = labelFor(db, fn, args) ?? fn;
-    if (fn === "delete") {
-      const p = deletePreview(db, args.entity as Parameters<typeof deletePreview>[1], Number(args.id));
-      if (p.blocked) throw new UserError(p.blocked);
-    }
+    if (fn === "delete") deletePreview(db, args.entity as Parameters<typeof deletePreview>[1], Number(args.id));
     const f = (makeRegistry(db) as unknown as Record<string, (x: unknown) => unknown>)[fn];
     const out = f(args);
     if (CREATED_ID[fn] && typeof out === "number") created[CREATED_ID[fn]] = out;
@@ -347,7 +333,7 @@ export function callCore(db: Db, registry: Registry, fn: string, args: unknown) 
     if (!label) return { ok: true, value: f(args ?? {}) };
     const r = runAction(db, label, () => f(args ?? {}));
     // closing a month, corrections and rate changes stay in the log but can't be undone
-    return { ok: true, value: r.value, actionId: r.actionId, label, undoable: !["closeMonth", "adjustment", "setRates", "setWithholding"].includes(fn) && !(fn.startsWith("assistantApply") && hasNotUndoable((args as { actions?: AssistantAction[] })?.actions ?? [])) };
+    return { ok: true, value: r.value, actionId: r.actionId, label, undoable: !["setRates", "setWithholding"].includes(fn) && !(fn.startsWith("assistantApply") && hasNotUndoable((args as { actions?: AssistantAction[] })?.actions ?? [])) };
   } catch (err) {
     if (err instanceof UserError) return { ok: false, message: err.message, code: err.code };
     // SQLite RAISE(ABORT, '...') messages from the guard triggers are Arabic and meant for the user

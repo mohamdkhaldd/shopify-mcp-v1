@@ -229,7 +229,7 @@ netPt: afterTax5Pt - i.contractExpensesPt,
 - `reports.ts` — كشف حساب العميل وصاحب المعدة والملف الضريبي.
 - `views.ts` — بيجهّز الأرقام لكل صفحة.
 - `drivers.ts` — السواقين. `managers.ts` — شركاء الإدارة.
-- `close.ts` — قفل الشهر والتسويات. `deletion.ts` — الحذف والاسترجاع.
+- `deletion.ts` — الحذف والاسترجاع.
 - `activity.ts` — سجل التعديلات والتراجع. `plan.ts` — الباقات.
 
 **`core/` الباقي**

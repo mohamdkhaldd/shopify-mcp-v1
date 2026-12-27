@@ -33,7 +33,7 @@ export default function ConfirmDelete({ entity, id, onClose, onDeleted }: { enti
       footer={
         <>
           <Button onClick={onClose}>لأ، رجوع</Button>
-          <Button danger onClick={confirm} disabled={busy || !preview || !!preview.blocked}>
+          <Button danger onClick={confirm} disabled={busy || !preview}>
             <Icon name="trash" className="w-4 h-4" />
             موافق، احذف
           </Button>
@@ -49,11 +49,7 @@ export default function ConfirmDelete({ entity, id, onClose, onDeleted }: { enti
               <li key={i}>{it}</li>
             ))}
           </ul>
-          {preview.blocked ? (
-            <ErrorBox message={preview.blocked} />
-          ) : (
-            <div className="text-xs text-muted">هيختفي من كل الشاشات والحسابات. لو غلطت، دوس "تراجع" أو رجّعه من سجل التعديلات.</div>
-          )}
+          <div className="text-xs text-muted">هيختفي من كل الشاشات والحسابات. لو غلطت، دوس "تراجع" أو رجّعه من سجل التعديلات.</div>
         </div>
       )}
     </Modal>

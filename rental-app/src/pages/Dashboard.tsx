@@ -100,13 +100,13 @@ export default function Dashboard({ onNavigate }: { onNavigate: (id: SectionId) 
   if (error) return <ErrorBox message={error} />;
   if (!v) return <Loading />;
   const k = v.kpis;
-  const months = v.months.some((m) => m.month === v.month) ? v.months : [...v.months, { month: v.month, closed: false }];
+  const months = v.months.some((m) => m.month === v.month) ? v.months : [...v.months, { month: v.month }];
 
   return (
     <PrivacyProvider>
       <div className="grid gap-5">
         <PrintHeader title="ملخص الشهر" subtitle={monthLabel(v.month)} />
-        <PageHeader title="الرئيسية" subtitle={`ملخص شهر ${monthLabel(v.month)}${v.closed ? " — الشهر ده اتقفل" : ""}`}>
+        <PageHeader title="الرئيسية" subtitle={`ملخص شهر ${monthLabel(v.month)}`}>
           <select
             aria-label="الشهر"
             value={v.month}
@@ -116,7 +116,6 @@ export default function Dashboard({ onNavigate }: { onNavigate: (id: SectionId) 
             {[...months].reverse().map((m) => (
               <option key={m.month} value={m.month}>
                 {monthLabel(m.month)}
-                {m.closed ? " (مقفول)" : ""}
               </option>
             ))}
           </select>

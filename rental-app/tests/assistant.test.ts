@@ -172,7 +172,7 @@ describe("المساعد بيرجّع اللي اتعمل بنفسه", () => {
 });
 
 describe("تذكيرات المساعد", () => {
-  it("سركي مش متسجل من أيام + شهر فات مفتوح", async () => {
+  it("سركي مش متسجل من أيام", async () => {
     const { assistantReminders } = await import("../core/ai/reminders");
     const db = freshDb({ withholding: true });
     assistantApply(db, [
@@ -181,7 +181,6 @@ describe("تذكيرات المساعد", () => {
     ]);
     const r = assistantReminders(db, "2026-11-10");
     expect(r.map((x) => x.text).join("\n")).toMatch(/سركي لودر عند النور آخر يوم متسجل فيه 2\/11 \(من 8 يوم\)/);
-    expect(r.map((x) => x.text).join("\n")).toMatch(/شهر أكتوبر 2026 لسه متقفلش/);
     expect(assistantReminders(db, "2026-11-03").length).toBe(0);
   });
 });

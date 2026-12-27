@@ -39,7 +39,6 @@ export default function Expenses() {
           {[...v.months].reverse().map((m) => (
             <option key={m.month} value={m.month}>
               {monthLabel(m.month)}
-              {m.closed ? " (مقفول)" : ""}
             </option>
           ))}
         </Select>
@@ -55,7 +54,7 @@ export default function Expenses() {
       </div>
 
       <Panel title={`مصروفات ${monthLabel(v.month)}`}>
-        {!v.closed && <ExpenseEntry key={v.month} v={v} onSaved={load} />}
+        <ExpenseEntry key={v.month} v={v} onSaved={load} />
         <div className="overflow-x-auto">
           <table className="tbl">
             <thead>
@@ -83,7 +82,7 @@ export default function Expenses() {
                   <td>{x.category ?? "—"}</td>
                   <td>{x.note ?? ""}</td>
                   <td className="n font-bold text-out">{pounds(x.amount_pt)}</td>
-                  <td className="text-end">{!v.closed && <TrashButton title="حذف المصروف" onClick={() => setDeleting({ entity: "expenses", id: x.id })} />}</td>
+                  <td className="text-end"><TrashButton title="حذف المصروف" onClick={() => setDeleting({ entity: "expenses", id: x.id })} /></td>
                 </tr>
               ))}
             </tbody>

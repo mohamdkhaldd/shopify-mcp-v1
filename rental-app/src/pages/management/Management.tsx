@@ -5,7 +5,6 @@ import { Button, Code, ErrorBox, Kpi, Loading, Money, Note, PageHeader, Panel, P
 import { Labeled, Select, TextInput } from "../../components/Field";
 import { PrintButtons, PrintHeader } from "../../components/Print";
 import ConfirmDelete from "../../components/ConfirmDelete";
-import Modal from "../../components/Modal";
 import MoneyEntry from "../../components/MoneyEntry";
 import { MoneyTable } from "../../components/party";
 import { dateLabel, monthLabel, percentFromBp, pounds } from "../../utils/format";
@@ -211,114 +210,6 @@ export function ExpenseEntry({ v, onSaved }: { v: ManagementView; onSaved: () =>
   );
 }
 
-function CloseMonthDialog({ month, onClose, onDone }: { month: string; onClose: () => void; onDone: () => void }) {
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <Modal
-      title={`قفل شهر ${monthLabel(month)}`}
-      onClose={onClose}
-      footer={
-        <>
-          <Button onClick={onClose}>لأ، لسه</Button>
-          <Button
-            primary
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await api.closeMonth(month);
-                onDone();
-                onClose();
-              } catch (e) {
-                setError((e as Error).message);
-                setBusy(false);
-              }
-            }}
-          >
-            أيوه، اقفل الشهر
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-2 leading-relaxed">
-        <div>لما تقفل الشهر:</div>
-        <ul className="m-0 ps-5 grid gap-1">
-          <li>ربح الشهر ونصيب الإدارة ونصيب كل مستثمر بيتثبتوا.</li>
-          <li>فواتير الشهر بتاخد أرقام.</li>
-          <li>محدش يقدر يعدّل أو يحذف حاجة في الشهر ده — أي غلطة بعد كده بتتصلح بتسوية في الشهر المفتوح.</li>
-        </ul>
-        <div className="text-muted text-sm">اتأكد إن السركي والمصروفات بتوع {monthLabel(month)} خلصوا.</div>
-        {error && <ErrorBox message={error} />}
-      </div>
-    </Modal>
-  );
-}
-
-function AdjustmentEntry({ v, onSaved }: { v: ManagementView; onSaved: () => void }) {
-  const [target, setTarget] = useState(v.closedMonths[v.closedMonths.length - 1] ?? "");
-  const [contract, setContract] = useState(String(v.contracts[0]?.id ?? ""));
-  const [kind, setKind] = useState<"client_base" | "supplier_cost">("client_base");
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div className="no-print grid gap-2 px-4 py-3 border-b border-line bg-surface-2">
-      <div className="flex flex-wrap items-end gap-2.5">
-        <Labeled label="عن شهر (مقفول)">
-          <Select value={target} onChange={(e) => setTarget(e.target.value)}>
-            {[...v.closedMonths].reverse().map((m) => (
-              <option key={m} value={m}>
-                {monthLabel(m)}
-              </option>
-            ))}
-          </Select>
-        </Labeled>
-        <Labeled label="العقد">
-          <Select value={contract} onChange={(e) => setContract(e.target.value)}>
-            {v.contracts.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} · {c.equipment}
-              </option>
-            ))}
-          </Select>
-        </Labeled>
-        <Labeled label="على حساب مين">
-          <Select value={kind} onChange={(e) => setKind(e.target.value as "client_base" | "supplier_cost")}>
-            <option value="client_base">الشركة (العميل)</option>
-            <option value="supplier_cost">صاحب المعدة</option>
-          </Select>
-        </Labeled>
-        <Labeled label="المبلغ (− للتخفيض)">
-          <TextInput value={amount} onChange={(e) => setAmount(e.target.value)} className="w-28" placeholder="-3000" />
-        </Labeled>
-        <Labeled label="السبب">
-          <TextInput value={reason} onChange={(e) => setReason(e.target.value)} className="w-56" placeholder="يوم ١٢ المعدة كانت عطلانة" />
-        </Labeled>
-        <Button
-          primary
-          onClick={async () => {
-            setError(null);
-            try {
-              const pt = moneyToPt(amount);
-              if (!pt) throw new Error("اكتب المبلغ");
-              await api.adjustment({ targetMonth: target, contractId: Number(contract), kind, amountPt: pt, reason });
-              setAmount("");
-              setReason("");
-              onSaved();
-            } catch (e) {
-              setError((e as Error).message);
-            }
-          }}
-        >
-          حفظ التسوية
-        </Button>
-      </div>
-      {error && <ErrorBox message={error} />}
-    </div>
-  );
-}
-
 function ManagementPayout({ v, onSaved }: { v: ManagementView; onSaved: () => void }) {
   const [who, setWho] = useState("");
   const people = v.managers.people.map((p) => p.name);
@@ -354,8 +245,6 @@ export default function Management() {
   const [month, setMonth] = useState<string | undefined>();
   const [v, setV] = useState<ManagementView | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [closing, setClosing] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<{ entity: Deletable; id: number } | null>(null);
 
   const load = useCallback(() => {
@@ -414,19 +303,17 @@ export default function Management() {
   return (
     <div className="grid gap-5">
       <PrintHeader title="تقرير الإدارة" subtitle={monthLabel(v.month)} />
-      <PageHeader title="الإدارة" subtitle={`${monthLabel(v.month)}${v.closed ? " (مقفول)" : ""} — كل حاجة في الشهر: الدخل، الهالك، الربح، والشركاء`}>
+      <PageHeader title="الإدارة" subtitle={`${monthLabel(v.month)} — كل حاجة في الشهر: الدخل، الهالك، الربح، والشركاء`}>
         <Select aria-label="الشهر" value={v.month} onChange={(e) => setMonth(e.target.value)}>
           {[...v.months].reverse().map((m) => (
             <option key={m.month} value={m.month}>
               {monthLabel(m.month)}
-              {m.closed ? " (مقفول)" : ""}
             </option>
           ))}
         </Select>
         <PrintButtons pdfName={`الإدارة ${monthLabel(v.month)}`} />
         <Button onClick={exportExcel}>Excel</Button>
       </PageHeader>
-      {notice && <div className="no-print rounded-card border border-in bg-in-soft px-4 py-2.5 font-semibold">{notice}</div>}
       {error && <ErrorBox message={error} />}
 
       <div className="grid gap-3.5 grid-cols-3 max-[1000px]:grid-cols-2">
@@ -521,7 +408,6 @@ export default function Management() {
                   <th className="n">صافي الربح</th>
                   <th className="n">نصيب الإدارة</th>
                   <th className="n">المحصّل</th>
-                  <th>الحالة</th>
                 </tr>
               </thead>
               <tbody>
@@ -531,23 +417,10 @@ export default function Management() {
                     <td className="n">{pounds(h.netPt)}</td>
                     <td className="n font-bold">{pounds(h.managementPt)}</td>
                     <td className="n">{pounds(h.releasablePt)}</td>
-                    <td>{h.closed ? <Pill tone="in">اتقفل</Pill> : <Pill tone="amber">لسه بيتعدل</Pill>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="no-print px-4 py-3 border-t border-line grid gap-2">
-            {v.closable ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button primary onClick={() => setClosing(v.closable)}>
-                  قفل شهر {monthLabel(v.closable)}
-                </Button>
-                <span className="text-xs text-muted">بعد القفل الأرقام بتتثبت، وأي تصحيح بيبقى تسوية.</span>
-              </div>
-            ) : (
-              <span className="text-xs text-muted">مفيش شهر خلص ولسه مقفلش.</span>
-            )}
           </div>
           <div className="px-4 py-2.5 border-t border-line text-sm">
             نصيب الإدارة لحد النهارده {pounds(v.management.accruedPt)} — اتحصّل منه {pounds(v.management.releasablePt)} — اتصرف {pounds(v.management.paidPt)} —{" "}
@@ -557,9 +430,8 @@ export default function Management() {
           <MoneyTable rows={v.payouts} noteHeader="ملاحظة" contracts={[]} onDelete={(id) => setDeleting({ entity: "profit_payouts", id })} />
         </Panel>
 
-      {v.closedMonths.length > 0 && (
-        <Panel title="التسويات" hint="تصحيح لشهر مقفول، بيتسجل في الشهر المفتوح">
-          <AdjustmentEntry v={v} onSaved={load} />
+      {v.adjustments.length > 0 && (
+        <Panel title="التسويات" hint="تسويات اتسجلت قبل كده — لسه محسوبة">
           <div className="overflow-x-auto">
             <table className="tbl">
               <thead>
@@ -573,13 +445,6 @@ export default function Management() {
                 </tr>
               </thead>
               <tbody>
-                {v.adjustments.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="text-center text-muted py-6">
-                      مفيش تسويات.
-                    </td>
-                  </tr>
-                )}
                 {v.adjustments.map((a) => (
                   <tr key={a.id}>
                     <td>{monthLabel(a.applied_month)}</td>
@@ -598,16 +463,6 @@ export default function Management() {
         </Panel>
       )}
 
-      {closing && (
-        <CloseMonthDialog
-          month={closing}
-          onClose={() => setClosing(null)}
-          onDone={() => {
-            setNotice(`شهر ${monthLabel(closing)} اتقفل`);
-            load();
-          }}
-        />
-      )}
       {deleting && <ConfirmDelete entity={deleting.entity} id={deleting.id} onClose={() => setDeleting(null)} onDeleted={load} />}
     </div>
   );

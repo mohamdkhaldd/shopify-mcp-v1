@@ -224,7 +224,6 @@ export function assistantFacts(db: Db) {
   const clName = names("clients");
   const months = books.months.slice(-12).map((m) => ({
     month: m.month,
-    closed: m.closed,
     fromClients: egpN(m.contracts.reduce((s, c) => s + c.clientBasePt, 0)),
     toOwners: egpN(m.contracts.reduce((s, c) => s + c.supplierCostPt, 0)),
     margin: egpN(m.contracts.reduce((s, c) => s + c.marginPt, 0)),
@@ -491,7 +490,6 @@ function run(db: Db, actions: AssistantAction[], call?: CallRunner): string[] {
       case "delete": {
         const { entity, id, label } = deleteTarget(db, a);
         const p = deletePreview(db, entity, id);
-        if (p.blocked) throw new UserError(p.blocked);
         deleteEntity(db, entity, id, "اتمسح من المساعد");
         lines.push(`مسح ${label}${p.count > 1 ? ` — ومعاه: ${p.items.slice(1, 6).join("، ")}${p.count > 6 ? "…" : ""}` : ""} (يترجع من سجل التعديلات)`);
         break;

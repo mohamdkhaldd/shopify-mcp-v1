@@ -1,3 +1,4 @@
+import { setupDatabase } from "../core/schema";
 import { describe, expect, it } from "vitest";
 import { freshDb, egp } from "./helpers";
 import { CashWarning, Db } from "../core/db";
@@ -10,7 +11,6 @@ import { createClient, createContract, createEquipment, createInvestor, createSu
 import { applyOvertime, fillRange, getPartySheet, getSheet, setSupplierRate, upsertDay } from "../core/services/sarki";
 import { recordCapital, recordClientPayment, recordExpense, recordPayout, recordSupplierPayment, reverse } from "../core/services/ledger";
 import { computeBooks } from "../core/services/books";
-import { closeMonth, recordAdjustment } from "../core/services/close";
 
 const day = (p: Partial<SarkiDay> = {}): SarkiDay => ({ isDayOff: false, actualHoursMilli: null, baseHoursMilli: 8000, dayRatePt: null, overtimeRatePt: null, ...p });
 
@@ -266,35 +266,17 @@ describe("records are never deleted or edited", () => {
   });
 });
 
-describe("monthly close", () => {
-  it("locks the month, numbers invoices, keeps its distribution", () => {
+describe("no month locking", () => {
+  it("a month an older version closed can be edited again, and the books follow", () => {
     const { db, contract } = setup();
-    const m = closeMonth(db, "2026-10", "2026-11-02");
-    expect(m.distribution.managementPt).toBe(egp(1_425));
-    expect(db.prepare("SELECT serial FROM invoices").get().serial).toBe("ف-2026-0001");
-    expect(() => upsertDay(db, contract, "2026-10-05", "client", { note: "x" })).toThrow(/اتقفل/);
-    expect(() => recordExpense(db, { kind: "general", date: "2026-10-31", amountPt: 100 })).toThrow(/اتقفل/);
-    expect(() => closeMonth(db, "2026-10", "2026-11-03")).toThrow(/قبل كده/);
-    expect(() => setRates(db, "2026-10-15", { vat: 1500 })).toThrow();
-    // a later rate change doesn't touch the closed month
-    setRates(db, "2026-11-01", { vat: 1500, management_share: 4000, investors_share: 6000 });
-    const after = october(db, "2026-11-30");
-    expect(after.closed).toBe(true);
-    expect(after.contracts[0].vatPt).toBe(egp(2_100));
-    expect(after.distribution.investors.map((x) => x.sharePt)).toEqual([egp(855), egp(570)]);
-  });
-  it("corrections go in as an adjustment in an open month", () => {
-    const { db, contract } = setup();
-    closeMonth(db, "2026-10", "2026-11-02");
-    expect(() => recordAdjustment(db, { appliedMonth: "2026-10", targetMonth: "2026-10", contractId: contract, kind: "client_base", amountPt: egp(500), reason: "يوم ناقص" })).toThrow();
-    recordAdjustment(db, { appliedMonth: "2026-11", targetMonth: "2026-10", contractId: contract, kind: "client_base", amountPt: egp(500), reason: "يوم ناقص" });
-    const nov = computeBooks(db, "2026-11-30").months.find((m) => m.month === "2026-11")!;
-    expect(nov.contracts[0].clientBasePt).toBe(egp(500));
-    expect(nov.contracts[0].vatPt).toBe(egp(70));
-  });
-  it("months close in order and only after they end", () => {
-    const { db } = setup();
-    expect(() => closeMonth(db, "2026-10", "2026-10-31")).toThrow(/مخلصش/);
+    // قاعدة بيانات قديمة: الشهر متسجل إنه اتقفل وعليه حماية القفل
+    db.prepare("INSERT INTO month_closes (month, snapshot_json) VALUES ('2026-10', '{}')").run();
+    db.exec("CREATE TRIGGER lock_ins_expenses BEFORE INSERT ON expenses BEGIN SELECT RAISE(ABORT, 'الشهر ده اتقفل'); END;");
+    setupDatabase(db);
+    const before = october(db, "2026-11-30").monthNetPt;
+    upsertDay(db, contract, "2026-10-05", "client", { note: "x" });
+    recordExpense(db, { kind: "general", date: "2026-10-31", amountPt: 100 });
+    expect(october(db, "2026-11-30").monthNetPt).toBe(before - 100);
   });
 });
 
@@ -331,13 +313,12 @@ describe("printed sheets show one party only", () => {
   });
 });
 
-describe("a correction that lowers a closed month (credit note)", () => {
+describe("an old negative adjustment (credit note)", () => {
   it("lowers what the company owes and the VAT owed, but is not cash", () => {
     const { db, contract, client } = setup();
     recordClientPayment(db, { clientId: client, date: "2026-10-20", amountPt: egp(8_550) }); // half of 17,100
-    closeMonth(db, "2026-10", "2026-11-02");
     const before = computeBooks(db, "2026-11-30");
-    recordAdjustment(db, { appliedMonth: "2026-11", targetMonth: "2026-10", contractId: contract, kind: "client_base", amountPt: -egp(500), reason: "يوم عطل" });
+    db.prepare("INSERT INTO adjustments (applied_month, target_month, contract_id, kind, amount_pt, reason) VALUES ('2026-11', '2026-10', ?, 'client_base', ?, 'يوم عطل')").run(contract, -egp(500));
     const b = computeBooks(db, "2026-11-30");
     const credit = b.invoices.find((i) => i.month === "2026-11")!;
     expect([credit.basePt, credit.vatPt, credit.totalPt]).toEqual([-egp(500), -egp(70), -egp(570)]);

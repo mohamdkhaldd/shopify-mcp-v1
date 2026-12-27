@@ -6,7 +6,6 @@ import { recordClientPayment } from "../core/services/ledger";
 import { getSheet, upsertDay } from "../core/services/sarki";
 import { deleteEntity } from "../core/services/deletion";
 import { computeBooks } from "../core/services/books";
-import { closeMonth } from "../core/services/close";
 
 describe("activity log and undo", () => {
   it("a payment and its treasury entry go back together", () => {
@@ -43,12 +42,9 @@ describe("activity log and undo", () => {
     expect(computeBooks(db, "2026-10-31").months[0].contracts[0].netPt).toBe(egp(13_000));
   });
 
-  it("closing a month can't be undone, and a change that saved nothing leaves no line", () => {
+  it("a change that saved nothing leaves no line", () => {
     const db = freshDb();
     seedDemo(db);
-    const { actionId } = runAction(db, "قفل أكتوبر", () => closeMonth(db, "2026-10", "2026-11-02"));
-    expect(activityView(db)[0]).toMatchObject({ canUndo: false });
-    expect(() => undoAction(db, actionId)).toThrow(/مينفعش/);
     const n = activityView(db).length;
     runAction(db, "ولا حاجة", () => 1);
     expect(activityView(db)).toHaveLength(n);

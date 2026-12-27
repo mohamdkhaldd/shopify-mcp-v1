@@ -54,7 +54,7 @@ export function ClientBulk({ v, onDone, onError }: { v: OpenSarki; onDone: (msg:
         </Labeled>
         <Button
           primary
-          disabled={busy || v.closed}
+          disabled={busy}
           onClick={() =>
             run(
               () => api.fillRange(c.id, day(v.month, from), day(v.month, to), { dayRatePt: moneyToPt(rate), siteName: site.trim() || null, baseHoursMilli: hoursToMilli(base) ?? 8000 }),
@@ -67,7 +67,7 @@ export function ClientBulk({ v, onDone, onError }: { v: OpenSarki; onDone: (msg:
         <Labeled label="السبب (للأيام اللي مشتغلتش)">
           <TextInput value={reason} onChange={(e) => setReason(e.target.value)} className="w-44" placeholder="إجازة / عطل / ..." />
         </Labeled>
-        <Button danger disabled={busy || v.closed} onClick={() => run(() => api.clearRange(c.id, day(v.month, from), day(v.month, to), reason), `الأيام من ${from} لـ ${to} اتعلّمت مشتغلش`)}>
+        <Button danger disabled={busy} onClick={() => run(() => api.clearRange(c.id, day(v.month, from), day(v.month, to), reason), `الأيام من ${from} لـ ${to} اتعلّمت مشتغلش`)}>
           افرغ الأيام دي (مشتغلش)
         </Button>
       </div>
@@ -84,7 +84,7 @@ export function ClientBulk({ v, onDone, onError }: { v: OpenSarki; onDone: (msg:
         </Labeled>
         <Button
           primary
-          disabled={busy || v.closed || !otDays.trim() || !otHours.trim()}
+          disabled={busy || !otDays.trim() || !otHours.trim()}
           onClick={() => run(() => api.applyOvertime(c.id, v.month, otDays, hoursToMilli(otHours) ?? 0, moneyToPt(otRate)), "اتطبّق الأوفر تايم")}
         >
           طبّق
@@ -120,7 +120,7 @@ export function SupplierBulk({ v, onDone, onError }: { v: OpenSarki; onDone: (ms
       </Labeled>
       <Button
         primary
-        disabled={busy || v.closed}
+        disabled={busy}
         onClick={async () => {
           setBusy(true);
           try {

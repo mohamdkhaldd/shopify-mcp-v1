@@ -25,7 +25,6 @@ export interface ContractMonthRow extends ContractMonthResult {
 
 export interface MonthResult {
   month: string;
-  closed: boolean;
   rates: { vat: number; tax5: number; investors: number; management: number; wht?: number | null };
   contracts: ContractMonthRow[];
   generalExpensesPt: Piasters;
@@ -78,7 +77,6 @@ export function computeBooks(db: Db, asOf: string = today()) {
   const deductions = live(q("SELECT * FROM supplier_deductions WHERE date <= ?", asOf));
   const payouts = live(q("SELECT * FROM profit_payouts WHERE date <= ?", asOf));
   const taxPayments = live(q("SELECT * FROM tax_payments WHERE date <= ?", asOf));
-  const closes = new Map(q("SELECT * FROM month_closes").map((r) => [r.month, JSON.parse(r.snapshot_json)]));
 
   const dated = [...logs.map((l) => l.date), ...expenses.map((e) => e.date), ...capital.map((c) => c.date)];
   const first = dated.length ? dated.reduce((a, b) => (a < b ? a : b)).slice(0, 7) : monthOf(asOf);
@@ -92,12 +90,6 @@ export function computeBooks(db: Db, asOf: string = today()) {
   // ---- per month (accrual, from the sarki) ----
   let carry = 0; // loss carried forward ("الخسارة بتترحّل")
   const monthResults: MonthResult[] = months.map((month) => {
-    const snap = closes.get(month);
-    if (snap) {
-      const m = reviveSnapshot(snap);
-      carry = m.carryOutPt ?? 0;
-      return m;
-    }
     const start = `${month}-01`;
     const rates = {
       vat: rateAt(db, "vat", start),
@@ -148,7 +140,6 @@ export function computeBooks(db: Db, asOf: string = today()) {
     carry = distributable < 0 ? -distributable : 0;
     return {
       month,
-      closed: false,
       rates,
       contracts: rows,
       generalExpensesPt,
@@ -303,25 +294,6 @@ export function computeBooks(db: Db, asOf: string = today()) {
 }
 
 export type Books = ReturnType<typeof computeBooks>;
-
-// ---- month snapshots (closed months) ----
-export function snapshotOf(m: MonthResult) {
-  return {
-    ...m,
-    closed: true,
-    distribution: { ...m.distribution, investors: m.distribution.investors.map((x) => ({ ...x, weight: x.weight.toString() })) },
-    releasableByInvestor: [],
-  };
-}
-
-function reviveSnapshot(s: any): MonthResult {
-  return {
-    ...s,
-    closed: true,
-    distribution: { ...s.distribution, investors: s.distribution.investors.map((x: any) => ({ ...x, weight: BigInt(x.weight) })) },
-    releasableByInvestor: new Map(),
-  };
-}
 
 export function findMonth(b: Books, month: string): MonthResult | undefined {
   return b.months.find((m) => m.month === month);
