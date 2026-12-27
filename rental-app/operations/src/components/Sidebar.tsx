@@ -10,12 +10,12 @@ import { shell, ShellInfo, signOutOfDevice } from "../shell";
 interface SidebarProps {
   active: SectionId;
   onSelect: (id: SectionId) => void;
-  /** phone / upright tablet: the menu slides in from the right */
+  /** the menu slides in from the right */
   open?: boolean;
 }
 
-// On a phone or a tablet held upright (under 1024px) the menu is hidden and
-// slides in from the right when ☰ in the top bar is tapped.
+// The menu is hidden on every screen so the page gets the full width; it slides
+// in from the right when ☰ in the top bar is tapped and closes after a choice.
 export default function Sidebar({ active, onSelect, open = false }: SidebarProps) {
   const { theme, toggle, accent, setAccent } = useTheme();
   const brand = useBrand();
@@ -30,9 +30,8 @@ export default function Sidebar({ active, onSelect, open = false }: SidebarProps
   return (
     <aside
       className={[
-        "no-print w-60 shrink-0 h-screen sticky top-0 bg-white border-s border-slate-200/70 flex flex-col",
-        "max-[1023px]:fixed max-[1023px]:right-0 max-[1023px]:z-50 max-[1023px]:h-[100dvh] max-[1023px]:shadow-2xl max-[1023px]:transition-transform max-[1023px]:duration-200",
-        open ? "" : "max-[1023px]:translate-x-full",
+        "no-print fixed top-0 right-0 z-50 w-60 h-[100dvh] bg-white border-s border-slate-200/70 flex flex-col transition-[transform,visibility] duration-200",
+        open ? "shadow-2xl" : "translate-x-full invisible",
       ].join(" ")}
     >
       <div className="px-5 pt-6 pb-4">

@@ -7,6 +7,8 @@ import { useUndo } from "../../context/UndoContext";
 import { person } from "../../person";
 import { netWork } from "../../utils/workNet";
 import { workHours } from "../../utils/workHours";
+import Icon from "../../components/Icon";
+import TimeBox, { fixEnd } from "./TimeBox";
 
 interface Person {
   id: number;
@@ -203,8 +205,8 @@ export default function DailyLogTable({
       base_hours,
       overtime_hours: overtimeFromHours(actual_hours, base_hours),
       day_rate: log.day_rate?.toString() ?? "",
-      is_paid_leave: log.is_paid_leave ?? false,
-      is_day_off: log.is_day_off ?? false,
+      is_paid_leave: !!log.is_paid_leave,
+      is_day_off: !!log.is_day_off,
       fixed_value: log.fixed_value?.toString() ?? "",
       hassan_commission: log.hassan_commission?.toString() ?? "",
       note: log.note ?? "",
@@ -265,11 +267,17 @@ export default function DailyLogTable({
     updateRow(date, { actual_hours: value, overtime_hours: overtimeFromHours(value, row.base_hours) });
   }
 
-  // «من – إلى»: الساعات والأوفر بيتحسبوا لوحدهم
-  function handleTimeChange(date: string, patch: { start_time?: string; end_time?: string }) {
-    const row = { ...(rows[date] ?? emptyRow()), ...patch };
-    const hours = workHours(row.start_time, row.end_time, row.lunch);
-    updateRow(date, hours == null ? patch : { ...patch, actual_hours: String(hours), overtime_hours: overtimeFromHours(String(hours), row.base_hours) });
+  // «من – إلى»: الساعات والأوفر بيتحسبوا لوحدهم، وبيتحفظ اليوم على طول
+  function handleTimeCommit(date: string, field: "start_time" | "end_time", value: string) {
+    const row = { ...(rows[date] ?? emptyRow()), [field]: value };
+    const end_time = fixEnd(row.start_time, row.end_time);
+    const times = { start_time: row.start_time, end_time };
+    const hours = workHours(row.start_time, end_time, row.lunch);
+    const patch = hours == null ? times : { ...times, actual_hours: String(hours), overtime_hours: overtimeFromHours(String(hours), row.base_hours) };
+    updateRow(date, patch);
+    // يوم جديد ولسه «إلى» متكتبتش: منحفظش (ومنسألش) غير لما الاتنين يتكتبوا
+    if (!row.id && !end_time) return;
+    saveRow(date, patch);
   }
 
   // زرار «ساعة الغدا»: اشتغل في الغدا = ساعة زيادة فوق اليوم
@@ -445,6 +453,24 @@ export default function DailyLogTable({
     await saveRow(date, patch);
   }
 
+  // زرار الزبالة: اليوم اتسجل غلط — بيتمسح خالص (مش «مشتغلش»). من شيت
+  // المقاول بيتمسح من السركي بردو، وCtrl+Z بيرجّعه.
+  async function deleteDay(date: string) {
+    const find = async (r: DailyLogRole) => (await dailyLogsApi.list(equipmentId, month, r, shiftLabel)).find((l) => l.date === date) ?? null;
+    const original = await find(role);
+    if (!original) return;
+    const counterpart = role === MASTER_ROLE ? await find("driver") : null;
+    await dailyLogsApi.remove(original.id);
+    await refresh();
+    onChanged?.();
+    pushUndo(`اتمسح يوم ${date.slice(-2)}`, async () => {
+      await restoreDailyLog(original);
+      if (counterpart) await restoreDailyLog(counterpart);
+      await refresh();
+      onChanged?.();
+    });
+  }
+
   function handleBulkPersonChange(name: string) {
     setBulkPerson(name);
     const match = people.find((p) => p.name === name);
@@ -470,7 +496,8 @@ export default function DailyLogTable({
       // في شيت السركي الساعات ثابتة جاية من المقاول — التعبئة السريعة هنا
       // بتحدد بس الاسم والسعر، ومسيبتش الساعات المتزامنة زي ما هي.
       const preserveHours = role !== MASTER_ROLE;
-      const bulkTimes = !preserveHours && workHours(bulkStart, bulkEnd, false) != null;
+      const end = fixEnd(bulkStart, bulkEnd);
+      const bulkTimes = !preserveHours && workHours(bulkStart, end, false) != null;
       await dailyLogsApi.upsert({
         equipment_id: equipmentId,
         date,
@@ -488,7 +515,7 @@ export default function DailyLogTable({
         site_name: (role === MASTER_ROLE && bulkSite.trim()) || existing?.site_name.trim() || null,
         overtime_rate: existing ? overtimeRateOrNull(existing) : null,
         start_time: preserveHours ? existing?.start_time || null : bulkTimes ? bulkStart : null,
-        end_time: preserveHours ? existing?.end_time || null : bulkTimes ? bulkEnd : null,
+        end_time: preserveHours ? existing?.end_time || null : bulkTimes ? end : null,
         lunch: preserveHours ? !!existing?.lunch : false,
       });
     }
@@ -531,7 +558,7 @@ export default function DailyLogTable({
     setBulkClearing(false);
     onChanged?.();
 
-    pushUndo(`اتفرّغت الأيام من ${from} لـ ${to} (${snapshot.length} يوم)`, async () => {
+    pushUndo(`اتمسحت الأيام من ${from} لـ ${to} (${snapshot.length} يوم)`, async () => {
       for (const { date, row } of snapshot) {
         await dailyLogsApi.upsert({
           equipment_id: equipmentId,
@@ -705,6 +732,8 @@ export default function DailyLogTable({
     return { fullDays, partialGroups, net, totalHours: round(totalHours), overtimeHours: round(overtimeHours), shortHours: round(shortHours), lunchDays };
   }, [rows, dates]);
 
+  const headRows = mode === "hours" ? 2 : 1;
+
   if (loading) {
     return <div className="bg-white rounded-card shadow-card p-5 text-sm text-slate-400">جاري التحميل...</div>;
   }
@@ -818,11 +847,11 @@ export default function DailyLogTable({
               <>
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">من (اختياري)</label>
-                  <input type="time" value={bulkStart} onChange={(e) => setBulkStart(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+                  <TimeBox label="من" value={bulkStart} onCommit={setBulkStart} />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">إلى</label>
-                  <input type="time" value={bulkEnd} onChange={(e) => setBulkEnd(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+                  <TimeBox label="إلى" value={bulkEnd} start={bulkStart} onCommit={setBulkEnd} />
                 </div>
               </>
             )}
@@ -851,13 +880,13 @@ export default function DailyLogTable({
               disabled={bulkClearing}
               className="bg-white border border-rose-200 text-rose-600 rounded-lg px-4 py-1.5 text-sm font-semibold hover:bg-rose-50 disabled:opacity-50"
             >
-              {bulkClearing ? "جاري الإفراغ..." : "افرغ الأيام دي (مشتغلش)"}
+              {bulkClearing ? "جاري المسح..." : "امسح الأيام دي"}
             </button>
           </div>
           <div className="text-[11px] text-slate-400 mt-2">
             {role === MASTER_ROLE
-              ? '"تطبيق على الأيام" بيملأ الاسم وسعر اليوم والساعات الأساسية (واسم الموقع لو كتبته) لكل الأيام في المدى ده (من غير أوفر تايم). "افرغ الأيام دي" بيمسح أي بيانات مسجلة في المدى ده من غير ما تحتاج اسم أو سعر — يعني الشخص مشتغلش الأيام دي، وتقدر ترجعها بـ Ctrl+Z لو غلطت. الساعات والأساسية والبيان والموقع بتتسجل في شيت السركي تلقائيًا لنفس الأيام — تدخلها هنا مرة واحدة بس، وبعدين تحدد السواق وسعره من هناك.'
-              : '"تطبيق على الأيام" بيملأ الاسم وسعر اليوم بس لكل الأيام في المدى ده — الساعات والموقع ثابتين جايين من شيت المقاول ومبيتغيروش من هنا. "افرغ الأيام دي" بيمسح أي بيانات مسجلة في المدى ده، وتقدر ترجعها بـ Ctrl+Z لو غلطت.'}
+              ? '"تطبيق على الأيام" بيملأ الاسم وسعر اليوم والساعات الأساسية (واسم الموقع لو كتبته) لكل الأيام في المدى ده (من غير أوفر تايم). "امسح الأيام دي" بيمسح أي بيانات مسجلة في المدى ده خالص (مش إجازة) من غير ما تحتاج اسم أو سعر، وتقدر ترجعها بـ Ctrl+Z لو غلطت. الساعات والأساسية والبيان والموقع بتتسجل في شيت السركي تلقائيًا لنفس الأيام — تدخلها هنا مرة واحدة بس، وبعدين تحدد السواق وسعره من هناك.'
+              : '"تطبيق على الأيام" بيملأ الاسم وسعر اليوم بس لكل الأيام في المدى ده — الساعات والموقع ثابتين جايين من شيت المقاول ومبيتغيروش من هنا. "امسح الأيام دي" بيمسح أي بيانات مسجلة في المدى ده، وتقدر ترجعها بـ Ctrl+Z لو غلطت.'}
           </div>
         </div>
       )}
@@ -919,39 +948,41 @@ export default function DailyLogTable({
         <table className="serki-table w-full text-sm">
           <thead>
             <tr className="text-slate-600">
-              <th className="text-start font-semibold py-2 whitespace-nowrap">اليوم</th>
-              <th className="text-start font-semibold py-2 min-w-[140px]">الاسم</th>
-              <th className="text-start font-semibold py-2 min-w-[120px]">الموقع</th>
+              <th rowSpan={headRows} className="font-semibold py-1 whitespace-nowrap w-[1%]">اليوم</th>
+              <th rowSpan={headRows} className="font-semibold py-1">الاسم</th>
+              <th rowSpan={headRows} className="font-semibold py-1">الموقع</th>
               {mode === "hours" ? (
                 <>
-                  <th className="text-start font-semibold py-2">من</th>
-                  <th className="text-start font-semibold py-2">إلى</th>
-                  <th className="text-start font-semibold py-2 whitespace-nowrap">عدد الساعات</th>
-                  <th className="text-start font-semibold py-2">أوفر تايم</th>
-                  <th className="text-start font-semibold py-2 whitespace-nowrap">سعر ساعة الأوفر</th>
-                  <th className="text-start font-semibold py-2">الساعات الأساسية</th>
-                  <th className="text-start font-semibold py-2">اليومية</th>
-                  {role === "driver" && (
-                    <th className="text-start font-semibold py-2 whitespace-nowrap">
-                      <span className="no-print">إجازة مدفوعة</span>
-                    </th>
-                  )}
-                  <th className="text-start font-semibold py-2 min-w-[140px]">بيان</th>
+                  <th colSpan={2} className="font-semibold py-0.5">شغل</th>
+                  <th rowSpan={2} className="font-semibold py-1 w-[1%]">عدد الساعات</th>
+                  <th colSpan={2} className="font-semibold py-0.5 whitespace-nowrap">أوفر تايم</th>
+                  <th rowSpan={2} className="font-semibold py-1 w-[1%]">الساعات الأساسية</th>
+                  <th rowSpan={2} className="font-semibold py-1 w-[1%]">اليومية</th>
+                  <th rowSpan={2} className="font-semibold py-1">بيان</th>
                 </>
               ) : (
                 // القيمة والكوميشن قبل الخصم يفضلوا مخفيين وقت الطباعة — الشيت
                 // ده بيتبعت للشركاء، والقيمة النهائية بس (الإجمالي) اللي المفروض تبان.
                 <>
-                  <th className="text-start font-semibold py-2">
+                  <th className="font-semibold py-1">
                     <span className="no-print">قيمة اليوم</span>
                   </th>
-                  <th className="text-start font-semibold py-2">
+                  <th className="font-semibold py-1">
                     <span className="no-print">كوميشن {person()}</span>
                   </th>
                 </>
               )}
-              <th className="text-start font-semibold py-2 whitespace-nowrap">الإجمالي</th>
+              <th rowSpan={headRows} className="font-semibold py-1 whitespace-nowrap w-[1%]">الإجمالي</th>
+              <th rowSpan={headRows} className="no-print w-[1%]" aria-label="مسح اليوم" />
             </tr>
+            {mode === "hours" && (
+              <tr className="text-slate-600">
+                <th className="font-semibold py-0.5 w-[1%]">من</th>
+                <th className="font-semibold py-0.5 w-[1%]">إلى</th>
+                <th className="font-semibold py-0.5 w-[1%]">ساعات</th>
+                <th className="font-semibold py-0.5 w-[1%]">السعر</th>
+              </tr>
+            )}
           </thead>
           <tbody>
             {dates.map((date) => {
@@ -966,7 +997,7 @@ export default function DailyLogTable({
                     row.is_day_off ? "bg-rose-50" : row.id ? "bg-white" : "bg-slate-50/40",
                   ].join(" ")}
                 >
-                  <td className="py-1.5 text-slate-500 whitespace-nowrap">
+                  <td className="py-0.5 text-slate-500 whitespace-nowrap">
                     {mode === "hours" && role === MASTER_ROLE && (
                       <button
                         type="button"
@@ -994,7 +1025,7 @@ export default function DailyLogTable({
                           row.lunch ? "bg-amber-500 text-white border-amber-500" : "no-print bg-white text-slate-400 border-slate-300 hover:text-amber-700 hover:border-amber-400",
                         ].join(" ")}
                       >
-                        {row.lunch ? "+ ساعة غدا" : "ساعة الغدا"}
+                        {row.lunch ? "+ غدا" : "غدا"}
                       </button>
                     )}
                     {row.is_day_off && (
@@ -1019,8 +1050,24 @@ export default function DailyLogTable({
                         مدفوع
                       </button>
                     )}
+                    {mode === "hours" && !row.is_day_off && role === "driver" && isMonthlyPerson(row.person_name) && (
+                      <button
+                        type="button"
+                        onClick={() => toggleLeave(date, !row.is_paid_leave)}
+                        aria-pressed={row.is_paid_leave}
+                        title={row.is_paid_leave ? "إجازة مدفوعة — دوس تاني عشان تلغيها" : "دوس لو اليوم ده إجازة مدفوعة (مش هيتخصم من مرتبه)"}
+                        className={[
+                          "no-print ms-1.5 rounded px-1 py-px text-[10px] font-bold border",
+                          row.is_paid_leave
+                            ? "bg-emerald-500 text-white border-emerald-500"
+                            : "bg-white text-slate-400 border-slate-300 hover:text-emerald-700 hover:border-emerald-400",
+                        ].join(" ")}
+                      >
+                        {row.is_paid_leave ? "إجازة مدفوعة" : "إجازة"}
+                      </button>
+                    )}
                   </td>
-                  <td className="py-1.5">
+                  <td className="py-0.5">
                     <select
                       value={row.person_name}
                       onChange={(e) => handlePersonChange(date, e.target.value)}
@@ -1034,7 +1081,7 @@ export default function DailyLogTable({
                           : undefined
                       }
                       className={[
-                        "w-full rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white disabled:bg-slate-100 disabled:text-slate-400",
+                        "w-full min-w-[90px] rounded-md border border-slate-200 px-1 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 bg-white disabled:bg-slate-100 disabled:text-slate-400",
                         row.is_paid_leave && !row.is_day_off ? "no-print" : "",
                       ].join(" ")}
                     >
@@ -1047,7 +1094,7 @@ export default function DailyLogTable({
                     </select>
                     {row.is_paid_leave && !row.is_day_off && <span className="print-only">&nbsp;</span>}
                   </td>
-                  <td className="py-1.5">
+                  <td className="py-0.5">
                     <input
                       type="text"
                       value={row.site_name}
@@ -1055,25 +1102,24 @@ export default function DailyLogTable({
                       onBlur={() => saveRow(date)}
                       disabled={mode === "hours" && role !== MASTER_ROLE}
                       title={mode === "hours" && role !== MASTER_ROLE ? "الموقع بيتسجل من شيت المقاول" : undefined}
-                      className="w-full min-w-[110px] rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-500"
+                      className="w-full min-w-[70px] rounded-md border border-slate-200 px-1.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-500"
                     />
                   </td>
                   {mode === "hours" ? (
                     <>
                       {(["start_time", "end_time"] as const).map((field) => (
-                        <td key={field} className="py-1.5">
-                          <input
-                            type="time"
+                        <td key={field} className="py-0.5 text-center">
+                          <TimeBox
+                            label={field === "start_time" ? "من" : "إلى"}
                             value={row[field]}
-                            onChange={(e) => handleTimeChange(date, { [field]: e.target.value })}
-                            onBlur={() => saveRow(date)}
+                            start={field === "end_time" ? row.start_time : undefined}
+                            onCommit={(value) => handleTimeCommit(date, field, value)}
                             disabled={role !== MASTER_ROLE || row.is_day_off}
                             title={role !== MASTER_ROLE ? "المواعيد بتتسجل من شيت المقاول" : undefined}
-                            className="w-28 rounded-lg border border-slate-200 px-1.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-500"
                           />
                         </td>
                       ))}
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1083,10 +1129,10 @@ export default function DailyLogTable({
                           onBlur={() => saveRow(date)}
                           disabled={role !== MASTER_ROLE || row.is_day_off || workHours(row.start_time, row.end_time, row.lunch) != null}
                           title={role !== MASTER_ROLE ? "الساعات بتتسجل من شيت المقاول" : row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : row.start_time ? "محسوبة من «من – إلى»" : undefined}
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-600"
+                          className="w-11 text-center rounded-md border border-slate-200 px-0.5 py-1 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-600"
                         />
                       </td>
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1097,10 +1143,10 @@ export default function DailyLogTable({
                           onBlur={() => saveRow(date)}
                           disabled={row.is_paid_leave || role !== MASTER_ROLE || row.is_day_off || workHours(row.start_time, row.end_time, row.lunch) != null}
                           title={role !== MASTER_ROLE ? "الساعات بتتسجل من شيت المقاول" : row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : undefined}
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
+                          className="w-11 text-center rounded-md border border-slate-200 px-0.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
                         />
                       </td>
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1115,10 +1161,10 @@ export default function DailyLogTable({
                               ? "سعر الساعة الإضافية — لو سبتها فاضية بتتحسب اليومية ÷ الساعات الأساسية"
                               : "مفيش أوفر تايم في اليوم ده"
                           }
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
+                          className="w-11 text-center rounded-md border border-slate-200 px-0.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
                         />
                       </td>
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1128,10 +1174,10 @@ export default function DailyLogTable({
                           onBlur={() => saveRow(date)}
                           disabled={role !== MASTER_ROLE || row.is_day_off}
                           title={role !== MASTER_ROLE ? "الساعات بتتسجل من شيت المقاول" : row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : undefined}
-                          className="w-20 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
+                          className="w-11 text-center rounded-md border border-slate-200 px-0.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
                         />
                       </td>
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1141,24 +1187,10 @@ export default function DailyLogTable({
                           onBlur={() => saveRow(date)}
                           disabled={row.is_paid_leave || row.is_day_off}
                           title={row.is_day_off ? "اليوم ده متعلّم إنه مشتغلش" : undefined}
-                          className="w-24 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
+                          className="w-16 text-center rounded-md border border-slate-200 px-0.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-400"
                         />
                       </td>
-                      {role === "driver" && (
-                        <td className="no-print py-1.5 text-center">
-                          {isMonthlyPerson(row.person_name) && !row.is_day_off && (
-                            <input
-                              type="checkbox"
-                              checked={row.is_paid_leave}
-                              onChange={(e) => toggleLeave(date, e.target.checked)}
-                              disabled={row.is_day_off}
-                              className="w-4 h-4 accent-primary"
-                              title="إجازة مدفوعة — مش هيتخصم من مرتبه الشهري"
-                            />
-                          )}
-                        </td>
-                      )}
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="text"
                           placeholder="لو مشتغلش، ليه؟"
@@ -1167,13 +1199,13 @@ export default function DailyLogTable({
                           onBlur={() => saveRow(date)}
                           disabled={role !== MASTER_ROLE}
                           title={role !== MASTER_ROLE ? "البيان بيتسجل من شيت المقاول" : undefined}
-                          className="w-full rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-500"
+                          className="w-full min-w-[70px] rounded-md border border-slate-200 px-1.5 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 disabled:bg-slate-100 disabled:text-slate-500"
                         />
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1184,7 +1216,7 @@ export default function DailyLogTable({
                           className="no-print w-28 rounded-lg border border-slate-200 px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
                         />
                       </td>
-                      <td className="py-1.5">
+                      <td className="py-0.5">
                         <input
                           type="number"
                           min="0"
@@ -1197,8 +1229,21 @@ export default function DailyLogTable({
                       </td>
                     </>
                   )}
-                  <td className="py-1.5 font-semibold text-primary-dark whitespace-nowrap">
+                  <td className="py-0.5 font-semibold text-primary-dark whitespace-nowrap">
                     {row.id ? formatEGP(row.day_value) : ""}
+                  </td>
+                  <td className="no-print py-0.5 text-center">
+                    {row.id && (
+                      <button
+                        type="button"
+                        onClick={() => deleteDay(date)}
+                        title="امسح اليوم ده خالص"
+                        aria-label={`امسح يوم ${dayNum}`}
+                        className="rounded p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                      >
+                        <Icon name="trash" className="w-4 h-4" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               );
@@ -1210,19 +1255,21 @@ export default function DailyLogTable({
                 <td colSpan={3} className="pt-3 text-sm font-bold text-slate-700">
                   إجمالي الأوفر تايم
                 </td>
-                <td colSpan={role === "driver" ? 8 : 7} className="pt-3 text-sm font-bold text-slate-600">
+                <td colSpan={9} className="pt-3 text-sm font-bold text-slate-600">
                   {monthOvertimeHours} ساعة
                 </td>
+                <td className="no-print" />
               </tr>
             )}
             <tr>
               <td
-                colSpan={mode === "hours" ? (role === "driver" ? 11 : 10) : 5}
+                colSpan={mode === "hours" ? 11 : 5}
                 className="pt-3 text-sm font-bold text-slate-700"
               >
                 إجمالي الشهر
               </td>
               <td className="pt-3 text-sm font-bold text-primary-dark whitespace-nowrap">{formatEGP(monthTotal)}</td>
+              <td className="no-print" />
             </tr>
           </tfoot>
         </table>

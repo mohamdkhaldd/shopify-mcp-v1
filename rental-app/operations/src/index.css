@@ -417,13 +417,24 @@ tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="backgroun
 .serki-table th,
 .serki-table td {
   border: 1px solid #94a3b8;
-  padding-inline: 6px;
+  padding-inline: 3px;
 }
 .serki-table thead th {
   background: #e2e8f0;
+  text-align: center;
+  vertical-align: middle;
+}
+/* من غير أسهم في خانات الأرقام — عشان الخانة تفضل صغيرة والرقم باين */
+.serki-table input[type="number"] {
+  -moz-appearance: textfield;
+}
+.serki-table input[type="number"]::-webkit-inner-spin-button,
+.serki-table input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 .serki-table tbody tr.friday td {
-  background: #fde68a;
+  background: #d1d5db;
 }
 .serki-table tfoot td {
   border: 0;
@@ -435,11 +446,11 @@ tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="backgroun
     color: #f1f5f9;
   }
   .dark .serki-table tbody tr.friday td {
-    background: #5c4a0d;
-    color: #fef3c7;
+    background: #3f4650;
+    color: #f3f4f6;
   }
   .dark .serki-table tbody tr.friday td:first-child * {
-    color: #fef3c7;
+    color: #f3f4f6;
   }
 }
 @media print {

@@ -30,7 +30,7 @@ export default function HassanCashBar() {
   return (
     <div
       className={[
-        "no-print sticky top-0 z-20 rounded-card shadow-card px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-1 transition-colors",
+        "no-print sticky top-14 z-20 rounded-card shadow-card px-4 py-3 flex flex-wrap items-center gap-x-6 gap-y-1 transition-colors",
         flash ? "bg-emerald-50 ring-2 ring-emerald-300" : "bg-white",
       ].join(" ")}
     >
