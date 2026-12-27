@@ -40,8 +40,6 @@ function DriverForm({ v, initial, onClose, onSaved }: { v: DriversView; initial?
   const [rate, setRate] = useState(initial?.ratePt ? String(initial.ratePt / 100) : "");
   const [otRate, setOtRate] = useState(initial?.overtimeRateSetPt != null ? String(initial.overtimeRateSetPt / 100) : "");
   const [startDate, setStartDate] = useState(initial?.startDate ?? today());
-  const [allowances, setAllowances] = useState(() => (initial?.allowancesNow ?? []).map((a) => ({ name: a.name, amount: String(a.amountPt / 100), from: a.from })));
-  const setAllowance = (i: number, patch: Partial<(typeof allowances)[number]>) => setAllowances((list) => list.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const [error, setError] = useState<string | null>(null);
   const machines = v.equipment.filter((e) => String(e.supplierId) === supplierId);
 
@@ -57,8 +55,6 @@ function DriverForm({ v, initial, onClose, onSaved }: { v: DriversView; initial?
         ratePt: moneyToPt(rate),
         overtimeRatePt: moneyToPt(otRate),
         startDate,
-        // السطر الفاضي خالص بيتشال
-        allowances: allowances.filter((a) => a.name.trim() || a.amount.trim()).map((a) => ({ name: a.name, amountPt: moneyToPt(a.amount) ?? 0, from: a.from || undefined })),
       };
       if (!supplierId) throw new Error("اختار صاحب المعدة");
       if (initial) {
@@ -130,28 +126,8 @@ function DriverForm({ v, initial, onClose, onSaved }: { v: DriversView; initial?
           <TextInput value={otRate} onChange={(e) => setOtRate(e.target.value)} inputMode="decimal" placeholder={payKind === "month" ? "تلقائي: المرتب ÷ ٣٠ ÷ ٨" : "تلقائي: اليومية ÷ ٨"} />
         </Labeled>
         <Labeled label="بدأ الشغل يوم">
-          <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-40" />
+          <TextInput type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
         </Labeled>
-      </div>
-      <div className="mt-4 grid gap-2">
-        <b className="text-[13px]">بدلات فوق المرتب (كل شهر)</b>
-        {allowances.map((a, i) => (
-          <div key={i} className="flex flex-wrap items-end gap-2">
-            <Labeled label="بدل إيه">
-              <TextInput value={a.name} onChange={(e) => setAllowance(i, { name: e.target.value })} placeholder="مواصلات / سكن" className="w-36" />
-            </Labeled>
-            <Labeled label="المبلغ (ج)">
-              <TextInput value={a.amount} onChange={(e) => setAllowance(i, { amount: e.target.value })} inputMode="decimal" className="w-24" />
-            </Labeled>
-            <Labeled label="من شهر">
-              <TextInput type="month" value={a.from} onChange={(e) => setAllowance(i, { from: e.target.value })} className="w-40" />
-            </Labeled>
-            <TrashButton title="شيل البدل" onClick={() => setAllowances((list) => list.filter((_, j) => j !== i))} />
-          </div>
-        ))}
-        <div>
-          <Button onClick={() => setAllowances((list) => [...list, { name: "", amount: "", from: initial ? today().slice(0, 7) : startDate.slice(0, 7) }])}>+ بدل</Button>
-        </div>
       </div>
       <p className="mt-3 text-xs text-muted">أي يوم المعدة اشتغلت فيه في السركي = يوم كامل للسواق حتى لو ساعة، والأوفر بيتحسب فوقه. أي فلوس بتديها للسواق بتتخصم من صاحب المعدة.</p>
       {error && (
@@ -172,7 +148,6 @@ function Settlement({ d, v }: { d: Driver; v: DriversView }) {
     ["أيام الشغل", `${d.days} يوم`],
     d.payKind === "day" ? ["اليومية", `${d.days} يوم × ${pounds(d.ratePt)} = ${pounds(d.basePt)}`] : ["المرتب الشهري", pounds(d.basePt)],
     ["الأوفر", d.overtimeHours ? `${d.overtimeHours.toLocaleString("en-US")} ساعة × ${pounds(d.overtimeRatePt)} = ${pounds(d.overtimePt)}` : "—"],
-    ...d.allowances.map((a): [string, string] => [`بدل ${a.name.replace(/^بدل\s+/, "")}`, pounds(a.amountPt)]),
     ["مستحق الشهر", pounds(d.earnedPt), "font-bold"],
   ];
   if (d.previousPt !== 0) rows.push([d.previousPt > 0 ? "باقي له من قبل كده" : "واخد زيادة من قبل كده", pounds(Math.abs(d.previousPt))]);
@@ -284,7 +259,7 @@ export default function Drivers({ initialId, initialMonth }: { initialId?: numbe
             </button>
           </div>
           <div className="no-print grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-            <Kpi label={`مستحق ${monthLabel(v.month)}`} value={pounds(d.earnedPt)} sub={`${d.days} يوم${d.overtimeHours ? ` + ${d.overtimeHours.toLocaleString("en-US")} ساعة أوفر` : ""}${d.allowances.length ? " + بدلات" : ""}`} />
+            <Kpi label={`مستحق ${monthLabel(v.month)}`} value={pounds(d.earnedPt)} sub={`${d.days} يوم${d.overtimeHours ? ` + ${d.overtimeHours.toLocaleString("en-US")} ساعة أوفر` : ""}`} />
             <Kpi tone="good" label="اتصرف له الشهر ده" value={pounds(d.paidPt)} />
             <Kpi tone={d.remainingPt > 0 ? "tax" : "good"} label="الباقي له" value={pounds(d.remainingPt)} />
           </div>

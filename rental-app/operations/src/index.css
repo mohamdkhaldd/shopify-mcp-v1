@@ -471,3 +471,8 @@ tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="backgroun
     print-color-adjust: exact;
   }
 }
+
+/* جدول اليوم في «الالتزامات»: خطوط بين كل الخانات زي الشيت */
+.due-tbl { border-collapse: collapse; }
+.due-tbl th, .due-tbl td { border: 1px solid #e2e8f0; padding: 0.5rem; text-align: center; }
+.dark .due-tbl th, .dark .due-tbl td { border-color: #223029; }

@@ -178,8 +178,6 @@ CREATE TABLE IF NOT EXISTS drivers (
   pay_kind TEXT NOT NULL DEFAULT 'month' CHECK (pay_kind IN ('month', 'day')),
   ${pt("rate_pt", true)},
   ${pt("overtime_rate_pt", true)},
-  -- بدلات شهرية فوق المرتب: [{name, amountPt, from: "YYYY-MM", to?}]
-  allowances TEXT,
   start_date TEXT NOT NULL,
   deleted_at TEXT,
   delete_reason TEXT,
@@ -535,7 +533,6 @@ export function setupDatabase(db: Db): Db {
     if (!columnsOf(db, t).includes("for_month")) db.exec(`ALTER TABLE ${t} ADD COLUMN for_month TEXT`);
   if (!columnsOf(db, "profit_payouts").includes("manager_name")) db.exec("ALTER TABLE profit_payouts ADD COLUMN manager_name TEXT");
   if (!columnsOf(db, "drivers").includes("overtime_rate_pt")) db.exec("ALTER TABLE drivers ADD COLUMN overtime_rate_pt INTEGER");
-  if (!columnsOf(db, "drivers").includes("allowances")) db.exec("ALTER TABLE drivers ADD COLUMN allowances TEXT");
   // فلوس اتدفعت لسواق (بتتخصم من صاحب المعدة)
   if (!columnsOf(db, "supplier_deductions").includes("driver_id")) db.exec("ALTER TABLE supplier_deductions ADD COLUMN driver_id INTEGER REFERENCES drivers(id)");
   // مصروف دفعه شريك إدارة من جيبه (مش من الخزنة) — الشركة عليها له المبلغ ده

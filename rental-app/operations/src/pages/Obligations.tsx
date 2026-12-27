@@ -44,6 +44,20 @@ const DAY_GROUPS: { key: string; label: string }[] = [
   { key: "contractors", label: "المقاولين" },
   { key: "suppliers", label: "الموردين" },
 ];
+// عمود «النوع» في جدول اليوم
+const ITEM_TYPE: Record<string, string> = { installments: "قسط", drivers: "مرتب سواق", partners: "شريك", management: "الإدارة", contractors: "مقاول (لينا)", suppliers: "مورد", manual: "التزام" };
+
+// جدول واحد لكل يوم: كل اللي ميعاده اليوم ده مع بعض
+function byDate(days: DueBoard["days"]) {
+  const out: { date: string; items: DueItem[] }[] = [];
+  for (const d of days) {
+    const last = out[out.length - 1];
+    if (last?.date === d.date) last.items.push(...d.items);
+    else out.push({ date: d.date, items: [...d.items] });
+  }
+  return out;
+}
+
 const WEEKDAYS = ["الأحد", "الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت"];
 const inputCls = "rounded-lg border border-slate-200 px-2 py-1.5 text-sm bg-white";
 
@@ -135,55 +149,39 @@ export default function Obligations() {
 
           {board.days.length === 0 && <div className="bg-white rounded-card shadow-card p-8 text-center text-slate-400">مفيش حاجة عليك ولا ليك في {monthLabel(month)}.</div>}
 
-          {board.days.map((d) => {
+          {byDate(board.days).map((d) => {
             const day = Number(d.date.slice(8, 10));
             const wd = WEEKDAYS[new Date(`${d.date}T12:00:00`).getDay()];
             const days = daysUntil(d.date);
             const allDone = d.items.every((x) => x.done);
+            const sum = (dir: "pay" | "receive", f: "amount" | "paid" | "remaining") => d.items.filter((x) => x.direction === dir).reduce((s, x) => s + x[f], 0);
             return (
-              <section key={`${d.date}-${d.title}`} className="bg-white rounded-card shadow-card overflow-hidden">
-                <header className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 bg-slate-50 border-b border-slate-100">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-12 h-12 rounded-xl flex flex-col items-center justify-center leading-none ${allDone ? "bg-slate-200 text-slate-600" : "bg-primary text-white"}`}>
-                      <span className="text-lg font-extrabold">{day}</span>
-                      <span className="text-[10px] opacity-80">{monthLabel(d.date.slice(0, 7))}</span>
-                    </div>
-                    <div>
-                      <div className="font-extrabold text-slate-800">{d.title}</div>
-                      <div className="text-xs text-slate-500">
-                        {wd} —{" "}
-                        {allDone ? (
-                          <span className="text-emerald-700 font-bold">خلص كله</span>
-                        ) : (
-                          <span className={days < 0 ? "text-rose-600 font-bold" : days <= 3 ? "text-amber-600 font-bold" : ""}>{dueText(days)}</span>
-                        )}
-                      </div>
-                    </div>
+              <section key={d.date} className="bg-white rounded-card shadow-card overflow-hidden">
+                <header className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 ${allDone ? "bg-slate-200 text-slate-700" : "bg-primary text-white"}`}>
+                  <div className="font-extrabold">
+                    يوم {day} {monthLabel(d.date.slice(0, 7))} — {wd}
                   </div>
-                  <div className="text-sm font-bold">
-                    {d.pay > 0 && <span className="text-rose-600">باقي ندفع {formatEGP(d.pay)}</span>}
-                    {d.pay > 0 && d.receive > 0 && " · "}
-                    {d.receive > 0 && <span className="text-primary-dark">باقي نستلم {formatEGP(d.receive)}</span>}
-                  </div>
+                  <div className="text-sm font-bold">{allDone ? "خلص كله ✓" : dueText(days)}</div>
                 </header>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="due-tbl w-full text-sm">
                     <thead>
-                      <tr className="text-slate-400 border-b border-slate-100">
-                        <th className="text-start font-semibold px-5 py-2">الاسم</th>
-                        <th className="text-start font-semibold px-2 py-2">له</th>
-                        <th className="text-start font-semibold px-2 py-2">{d.items.every((x) => x.direction === "receive") ? "اتستلم" : "أخد"}</th>
-                        <th className="text-start font-semibold px-2 py-2">الباقي</th>
-                        <th className="no-print"></th>
+                      <tr className="bg-slate-50 text-slate-500">
+                        <th>الالتزام</th>
+                        <th>النوع</th>
+                        <th>المطلوب</th>
+                        <th>اتدفع / اتستلم</th>
+                        <th>الباقي</th>
+                        <th className="no-print w-32"></th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody>
                       {d.items.map((x) => {
                         const recv = x.direction === "receive";
                         return (
                           <tr key={`${x.group}-${x.ref}`} className="hover:bg-slate-50/60">
-                            <td className="px-5 py-2.5">
-                              <button onClick={() => setViewing(x)} className="text-start">
+                            <td>
+                              <button onClick={() => setViewing(x)}>
                                 <div className="font-bold text-slate-800">
                                   {x.group === "management" ? person() : x.label}
                                   {x.group === "management" && <span className="text-slate-500 font-semibold"> — الإدارة</span>}
@@ -192,21 +190,21 @@ export default function Obligations() {
                                 <div className="text-xs text-slate-500">
                                   {x.covers && prettyMonths(x.covers)}
                                   {x.late && <span className="ms-2 rounded-full bg-rose-50 text-rose-600 px-2 py-0.5 font-bold">متأخر</span>}
-                                  <span className="no-print text-primary"> · التفاصيل</span>
                                 </div>
                               </button>
                             </td>
-                            <td className="px-2 py-2.5 font-semibold whitespace-nowrap">{formatEGP(x.amount)}</td>
-                            <td className="px-2 py-2.5 text-emerald-700 font-semibold whitespace-nowrap">{formatEGP(x.paid)}</td>
-                            <td className={`px-2 py-2.5 text-base font-extrabold whitespace-nowrap ${x.done ? "text-slate-300" : recv ? "text-primary-dark" : "text-slate-900"}`}>{formatEGP(x.remaining)}</td>
-                            <td className="no-print px-5 py-2.5 text-end whitespace-nowrap">
+                            <td className={`whitespace-nowrap ${recv ? "text-primary-dark font-bold" : "text-slate-600"}`}>{ITEM_TYPE[x.group]}</td>
+                            <td className="font-semibold whitespace-nowrap">{formatEGP(x.amount)}</td>
+                            <td className="text-emerald-700 font-semibold whitespace-nowrap">{formatEGP(x.paid)}</td>
+                            <td className={`text-base font-extrabold whitespace-nowrap ${x.done ? "text-slate-300" : recv ? "text-primary-dark" : "text-slate-900"}`}>{formatEGP(x.remaining)}</td>
+                            <td className="no-print whitespace-nowrap">
                               {x.done && <span className="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-bold">خلص ✓</span>}
                               {!x.done && x.canPay !== false && (
-                                <button onClick={() => setPaying(x)} className="rounded-lg px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-dark">
+                                <button onClick={() => setPaying(x)} className="rounded-lg px-4 py-1.5 text-sm font-bold text-white bg-primary hover:bg-primary-dark">
                                   {recv ? "استلمت" : "ادفع"}
                                 </button>
                               )}
-                              {!x.done && x.canPay === false && x.cantPayWhy && <span className="text-[11px] text-slate-400">{x.cantPayWhy}</span>}
+                              {!x.done && x.canPay === false && x.cantPayWhy && <span className="text-[11px] text-slate-400 whitespace-normal">{x.cantPayWhy}</span>}
                               {x.group === "manual" && (
                                 <button
                                   title="امسح"
@@ -215,7 +213,7 @@ export default function Obligations() {
                                     await obligationsApi.remove(x.ref);
                                     refresh();
                                   }}
-                                  className="text-xs font-bold text-rose-500 px-1"
+                                  className="text-rose-500 px-1 align-middle"
                                 >
                                   <Icon name="trash" className="w-4 h-4" />
                                 </button>
@@ -225,6 +223,19 @@ export default function Obligations() {
                         );
                       })}
                     </tbody>
+                    <tfoot>
+                      {(["pay", "receive"] as const)
+                        .filter((dir) => d.items.some((x) => x.direction === dir))
+                        .map((dir) => (
+                          <tr key={dir} className="bg-slate-50 font-extrabold">
+                            <td colSpan={2}>{dir === "pay" ? "إجمالي اللي علينا" : "إجمالي اللي لينا"}</td>
+                            <td>{formatEGP(sum(dir, "amount"))}</td>
+                            <td className="text-emerald-700">{formatEGP(sum(dir, "paid"))}</td>
+                            <td className={dir === "pay" ? "text-rose-600" : "text-primary-dark"}>{formatEGP(sum(dir, "remaining"))}</td>
+                            <td className="no-print"></td>
+                          </tr>
+                        ))}
+                    </tfoot>
                   </table>
                 </div>
               </section>

@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { freshDb, egp } from "./helpers";
 import { createClient, createContract, createEquipment, createSupplier } from "../core/services/master";
 import { fillRange, upsertDay } from "../core/services/sarki";
 import { computeBooks } from "../core/services/books";
 import { recordCapital, recordExpense, recordPayout } from "../core/services/ledger";
 import { supplierStatement } from "../core/services/reports";
-import { createDriver, driversView, recordDriverPayment, updateDriver } from "../core/services/drivers";
+import { createDriver, driversView, recordDriverPayment } from "../core/services/drivers";
 import { managersReport, REFUND_NOTE } from "../core/services/managers";
 
 function setup() {
@@ -46,25 +46,6 @@ describe("السواقين", () => {
     // سعر ساعة أوفر مكتوب
     const m = createDriver(db, { name: "رضا", supplierId: owner, equipmentId: eq, payKind: "month", ratePt: egp(6000), overtimeRatePt: egp(40), startDate: "2026-10-01" });
     expect(driversView(db, "2026-10", m).selected).toMatchObject({ basePt: egp(6000), overtimePt: egp(120), earnedPt: egp(6120) });
-  });
-
-  it("البدلات فوق المرتب، وتغييرها مبيغيرش الشهور اللي فاتت", () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-10-15T12:00:00Z"));
-    const { db, owner, eq } = setup();
-    const base = { name: "أحمد", supplierId: owner, equipmentId: eq, payKind: "month" as const, ratePt: egp(6000), startDate: "2026-10-01" };
-    const d = createDriver(db, { ...base, allowances: [{ name: "مواصلات", amountPt: egp(500) }, { name: "سكن", amountPt: egp(1000) }] });
-    expect(driversView(db, "2026-10", d).selected).toMatchObject({ earnedPt: egp(7500), remainingPt: egp(7500) });
-    // نوفمبر: المواصلات بقت ٧٠٠ والسكن اتشال
-    vi.setSystemTime(new Date("2026-11-10T12:00:00Z"));
-    updateDriver(db, d, { ...base, allowances: [{ name: "مواصلات", amountPt: egp(700), from: "2026-10" }] });
-    expect(driversView(db, "2026-10", d).selected!.earnedPt).toBe(egp(7500));
-    expect(driversView(db, "2026-11", d).selected).toMatchObject({ earnedPt: egp(6700), remainingPt: egp(14_200), allowancesNow: [{ name: "مواصلات", amountPt: egp(700), from: "2026-11" }] });
-    // تعديل من غير ذكر البدلات بيسيبها
-    updateDriver(db, d, base);
-    expect(driversView(db, "2026-11", d).selected!.earnedPt).toBe(egp(6700));
-    expect(() => updateDriver(db, d, { ...base, allowances: [{ name: " ", amountPt: egp(1) }] })).toThrow("بدل إيه");
-    vi.useRealTimers();
   });
 
   it("المعدة لازم تبقى بتاعة صاحب المعدة، والمرتب لازم يتكتب لو إحنا بنقبّضه", () => {
