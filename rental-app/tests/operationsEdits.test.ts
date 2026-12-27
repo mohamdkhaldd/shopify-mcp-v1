@@ -579,3 +579,22 @@ describe("التشغيل: شراكة مؤقتة على كذا معدة، جدو�
     expect(() => call("expenseCategories:delete", { id: cat.id })).toThrow(/مستخدم في 1 مصروف/);
   });
 });
+
+describe("التشغيل: بدل للسواق في صفحته", () => {
+  it("بيزود الباقي له، وبيتعدّل ويتمسح", () => {
+    const db = setupOperationsDatabase(new Database(":memory:"));
+    const h: Record<string, (e: unknown, a: unknown) => any> = {}; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const ipc = { handle: (c: string, f: (e: unknown, a: unknown) => unknown) => (h[c] = f) };
+    const shared = { ...makeShared(db), pushToCloud() {} };
+    for (const n of ["payroll", "payrollExtras", "treasury"]) require(`../operations/electron/handlers/${n}.js`)(db, ipc, shared);
+    db.prepare("INSERT INTO employees (id, name, wage_type, rate, fixed_salary) VALUES (1, 'سيد', 'monthly', 6000, 1)").run();
+    const a = h["employeeAllowances:create"](null, { employee_id: 1, month: "2026-10", date: "2026-10-05", amount: 500, note: "مواصلات" });
+    const detail = () => h["payroll:detail"](null, { employee_id: 1, month: "2026-10" });
+    expect(detail()).toMatchObject({ allowancesTotal: 500, netPay: 6500, remaining: 6500 });
+    expect(shared.payrollSummary("2026-10")[0]).toMatchObject({ allowances_total: 500, remaining: 6500 });
+    h["treasury:movementUpdate"](null, { src: "employee_allowances", src_id: a.id, date: "2026-10-06", amount: 700, note: "سكن" });
+    expect(detail().allowances[0]).toMatchObject({ date: "2026-10-06", amount: 700, note: "سكن" });
+    h["employeeAllowances:delete"](null, { id: a.id });
+    expect(detail()).toMatchObject({ allowancesTotal: 0, remaining: 6000 });
+  });
+});

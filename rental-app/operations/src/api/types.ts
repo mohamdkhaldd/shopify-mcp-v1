@@ -180,6 +180,15 @@ export interface EmployeeDeduction {
   reason: string;
 }
 
+export interface EmployeeAllowance {
+  id: number;
+  employee_id: number;
+  month: string;
+  date: string;
+  amount: number;
+  note: string;
+}
+
 export interface SalaryPayment {
   id: number;
   employee_id: number;
@@ -200,9 +209,12 @@ export interface PayrollRow {
   fixed_salary: boolean;
   days_worked: number | null;
   gross_pay: number;
+  /** البدل الثابت (داخل في gross_pay) */
+  allowance?: number;
   advances_total: number;
   bonuses_total: number;
   deductions_total: number;
+  allowances_total: number;
   net_pay: number;
   paid_total: number;
   taken_total: number;
@@ -224,6 +236,8 @@ export interface PayrollDetail {
   advances: EmployeeAdvance[];
   bonuses: EmployeeBonus[];
   deductions: EmployeeDeduction[];
+  allowances: EmployeeAllowance[];
+  allowancesTotal: number;
   payments: SalaryPayment[];
   grossPay: number;
   allowance?: number;

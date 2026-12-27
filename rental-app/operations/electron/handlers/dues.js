@@ -173,12 +173,13 @@ module.exports = function register(db, ipcMain, shared) {
       const due = dateIn(month, dayFor("drivers"));
       const forMonth = salaryMonthFor(due);
       const list = (t, col = "note") => (empId) => db.prepare(`SELECT date, amount, ${col} AS note FROM ${t} WHERE employee_id = ? AND month = ? ORDER BY date, id`).all(empId, forMonth);
-      const adv = list("employee_advances"), bon = list("employee_bonuses"), ded = list("employee_deductions", "reason"), sal = list("salary_payments");
+      const adv = list("employee_advances"), bon = list("employee_bonuses"), ded = list("employee_deductions", "reason"), sal = list("salary_payments"), alw = list("employee_allowances");
       const firstOf = db.prepare(
         `SELECT MIN(m) AS m FROM (
            SELECT MIN(substr(l.date,1,7)) AS m FROM daily_logs l JOIN employees e ON e.name = l.person_name WHERE l.role = 'driver' AND e.id = @id
            UNION ALL SELECT MIN(month) FROM employee_advances WHERE employee_id = @id
            UNION ALL SELECT MIN(month) FROM employee_bonuses WHERE employee_id = @id
+           UNION ALL SELECT MIN(month) FROM employee_allowances WHERE employee_id = @id
            UNION ALL SELECT MIN(month) FROM salary_payments WHERE employee_id = @id)`
       );
       for (const r of payrollSummary(forMonth)) {
@@ -202,6 +203,7 @@ module.exports = function register(db, ipcMain, shared) {
           remaining: r.remaining ?? 0,
           breakdown: [
             { label: "المرتب", amount: r.gross_pay ?? 0 },
+            ...(r.allowances_total ? [{ label: "بدلات", amount: r.allowances_total }] : []),
             ...(r.bonuses_total ? [{ label: "مكافآت", amount: r.bonuses_total }] : []),
             ...(r.advances_total ? [{ label: "سلف (أخدها)", amount: -r.advances_total }] : []),
             ...(r.deductions_total ? [{ label: "خصم", amount: -r.deductions_total }] : []),
@@ -209,6 +211,7 @@ module.exports = function register(db, ipcMain, shared) {
           ],
           details: [
             { title: `المرتب — ${forMonth}`, rows: [...days.map((d) => ({ label: `${d.n} يوم على ${d.name}` })), { label: r.wage_type === "monthly" ? "المرتب الشهري" : `المرتب عن ${r.days_worked ?? 0} يوم`, amount: r.gross_pay ?? 0 }] },
+            { title: "بدلات", rows: rowsOf(alw(r.id), "بدل", 1) },
             { title: "مكافآت", rows: rowsOf(bon(r.id), "مكافأة", 1) },
             { title: "سلف", rows: rowsOf(adv(r.id), "سلفة", -1) },
             { title: "خصومات", rows: rowsOf(ded(r.id), "خصم", -1) },

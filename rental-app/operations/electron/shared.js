@@ -11,6 +11,9 @@ module.exports = function makeShared(db) {
     // بالشهر (مش تاريخ الصرف الحقيقي) — لو اتأخرت لشهر بعده (زي سلفة/مكافأة/
     // دفعة مرتب يونيو اتسجلت في يوليو)، تفضل محسوبة على يونيو، الشهر اللي
     // بتخصه فعلاً وقت التسجيل من شيت الرواتب.
+    const allowancesStmt = db.prepare(
+      "SELECT COALESCE(SUM(amount), 0) AS total FROM employee_allowances WHERE employee_id = ? AND month = ?"
+    );
     const advancesStmt = db.prepare(
       "SELECT COALESCE(SUM(amount), 0) AS total FROM employee_advances WHERE employee_id = ? AND month = ?"
     );
@@ -26,17 +29,18 @@ module.exports = function makeShared(db) {
 
     return employees.map((emp) => {
       const advancesTotal = advancesStmt.get(emp.id, month).total;
+      const allowancesTotal = allowancesStmt.get(emp.id, month).total;
       const bonusesTotal = bonusesStmt.get(emp.id, month).total;
       const deductionsTotal = deductionsStmt.get(emp.id, month).total;
       const paidTotal = paidStmt.get(emp.id, month).total;
       const state = getEmployeeStateForMonth(db, emp.id, month);
       // اشتغل الشهر ده أو ليه/عليه فلوس فيه؟ (القديم اللي مالوش حاجة بيتخفى)
-      const active = driverLogsStmt.all(emp.name, `${month}%`).length > 0 || !!(advancesTotal || bonusesTotal || deductionsTotal || paidTotal);
+      const active = driverLogsStmt.all(emp.name, `${month}%`).length > 0 || !!(advancesTotal || bonusesTotal || deductionsTotal || allowancesTotal || paidTotal);
       if (state.wage_type === "monthly") {
         const base = monthlyEmployeeGrossPay(db, emp, month).grossPay;
         const allowance = base > 0.005 ? state.allowance : 0;
         const grossPay = base + allowance;
-        const netPay = grossPay - advancesTotal - deductionsTotal;
+        const netPay = grossPay + allowancesTotal - advancesTotal - deductionsTotal;
         return {
           id: emp.id,
           name: emp.name,
@@ -49,6 +53,7 @@ module.exports = function makeShared(db) {
           advances_total: advancesTotal,
           bonuses_total: bonusesTotal,
           deductions_total: deductionsTotal,
+          allowances_total: allowancesTotal,
           net_pay: netPay,
           paid_total: paidTotal,
           taken_total: advancesTotal + bonusesTotal + paidTotal,
@@ -59,7 +64,7 @@ module.exports = function makeShared(db) {
       const logs = driverLogsStmt.all(emp.name, `${month}%`);
       const allowance = logs.length ? state.allowance : 0;
       const grossPay = logs.reduce((sum, l) => sum + computeDriverWageValue(l, state.rate), allowance);
-      const netPay = grossPay - advancesTotal - deductionsTotal;
+      const netPay = grossPay + allowancesTotal - advancesTotal - deductionsTotal;
       return {
         id: emp.id,
         name: emp.name,
@@ -72,6 +77,7 @@ module.exports = function makeShared(db) {
         advances_total: advancesTotal,
         bonuses_total: bonusesTotal,
         deductions_total: deductionsTotal,
+        allowances_total: allowancesTotal,
         net_pay: netPay,
         paid_total: paidTotal,
         taken_total: advancesTotal + bonusesTotal + paidTotal,

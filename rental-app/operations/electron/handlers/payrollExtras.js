@@ -70,4 +70,16 @@ module.exports = function register(db, ipcMain, shared) {
     db.prepare("DELETE FROM employee_deductions WHERE id = ?").run(id);
     return { ok: true };
   });
+
+  // --- البدلات (مواصلات، سكن…): بتتضاف على صافي المرتب المستحق، عكس الخصم. ---
+  ipcMain.handle("employeeAllowances:create", (_e, allowance) => {
+    const info = db
+      .prepare("INSERT INTO employee_allowances (employee_id, month, date, amount, note) VALUES (@employee_id, @month, @date, @amount, @note)")
+      .run(allowance);
+    return db.prepare("SELECT * FROM employee_allowances WHERE id = ?").get(info.lastInsertRowid);
+  });
+  ipcMain.handle("employeeAllowances:delete", (_e, { id }) => {
+    db.prepare("DELETE FROM employee_allowances WHERE id = ?").run(id);
+    return { ok: true };
+  });
 };

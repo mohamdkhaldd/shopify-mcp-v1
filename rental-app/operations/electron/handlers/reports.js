@@ -35,15 +35,18 @@ module.exports = function register(db, ipcMain, shared) {
         .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM employee_deductions WHERE employee_id = ? AND month = ?")
         .get(emp.id, month).total;
       const state = getEmployeeStateForMonth(db, emp.id, month);
+      const extra = db
+        .prepare("SELECT COALESCE(SUM(amount), 0) AS total FROM employee_allowances WHERE employee_id = ? AND month = ?")
+        .get(emp.id, month).total;
       if (state.wage_type === "monthly") {
         const { grossPay } = monthlyEmployeeGrossPay(db, emp, month);
-        payrollTotal += grossPay - advances - deductions;
+        payrollTotal += grossPay + (grossPay > 0.005 ? state.allowance : 0) + extra - advances - deductions;
       } else {
         const gross = db
           .prepare("SELECT * FROM daily_logs WHERE role = 'driver' AND person_name = ? AND date LIKE ?")
           .all(emp.name, `${month}%`)
           .reduce((sum, l) => sum + computeDriverWageValue(l, state.rate), 0);
-        payrollTotal += gross - advances - deductions;
+        payrollTotal += gross + (gross > 0 ? state.allowance : 0) + extra - advances - deductions;
       }
     }
     const commissionRows = [];

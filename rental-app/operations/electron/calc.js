@@ -297,7 +297,8 @@ function driverAllowanceShares(db, equipmentId, month) {
       )
       .all(equipmentId, `${m}%`);
     for (const p of people) {
-      const allowance = getEmployeeStateForMonth(db, p.id, m).allowance;
+      const entries = db.prepare("SELECT COALESCE(SUM(amount), 0) AS t FROM employee_allowances WHERE employee_id = ? AND month = ?").get(p.id, m).t;
+      const allowance = getEmployeeStateForMonth(db, p.id, m).allowance + entries;
       if (!allowance) continue;
       const rows = daysStmt.all(p.name, `${m}%`);
       const total = rows.reduce((sum, r) => sum + r.c, 0);

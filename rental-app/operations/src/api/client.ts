@@ -29,6 +29,7 @@ import { HassanExpenseKind,
   EmployeeAdvance,
   EmployeeBonus,
   EmployeeDeduction,
+  EmployeeAllowance,
   EquipmentShift,
   EquipmentSummary,
   ExpenseCategory,
@@ -123,6 +124,7 @@ const entityLabels = (): Record<string, string> => ({
   employeeAdvances: "سلفة",
   employeeBonuses: "حافز",
   employeeDeductions: "خصم",
+  employeeAllowances: "بدل",
   salaryPayments: "دفعة مرتب",
   hassanPenalties: `جزاء على ${person()}`,
   hassanWorkers: `عامل ل${person()}`,
@@ -413,6 +415,11 @@ export const employeeBonusesApi = {
   create: (bonus: Omit<EmployeeBonus, "id">): Promise<EmployeeBonus> =>
     invoke("employeeBonuses:create", bonus),
   remove: (id: number): Promise<void> => invoke("employeeBonuses:delete", { id }),
+};
+
+export const employeeAllowancesApi = {
+  create: (allowance: Omit<EmployeeAllowance, "id">): Promise<EmployeeAllowance> => invoke("employeeAllowances:create", allowance),
+  remove: (id: number): Promise<void> => invoke("employeeAllowances:delete", { id }),
 };
 
 export const employeeDeductionsApi = {

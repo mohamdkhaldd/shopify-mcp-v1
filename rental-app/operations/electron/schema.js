@@ -75,6 +75,17 @@ CREATE TABLE IF NOT EXISTS employee_deductions (
   reason TEXT NOT NULL
 );
 
+-- بدل فوق المرتب (مواصلات، سكن…): بيزود الباقي للسواق، ومفيش فلوس بتتحرك
+-- غير لما المرتب يتدفع.
+CREATE TABLE IF NOT EXISTS employee_allowances (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  month TEXT NOT NULL DEFAULT '',
+  date TEXT NOT NULL,
+  amount REAL NOT NULL,
+  note TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS contractors (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL UNIQUE,

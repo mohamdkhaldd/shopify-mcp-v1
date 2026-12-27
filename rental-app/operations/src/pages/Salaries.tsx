@@ -7,7 +7,7 @@ import PrintButton from "../components/PrintButton";
 import { PrintSignoff } from "../components/PrintSignoff";
 import { useBrand } from "../brand";
 import DriverAttendanceSheet from "./salaries/DriverAttendanceSheet";
-import { employeeAdvancesApi, employeeBonusesApi, employeeDeductionsApi, payrollApi, salaryPaymentsApi } from "../api/client";
+import { employeeAdvancesApi, employeeBonusesApi, employeeDeductionsApi, employeeAllowancesApi, payrollApi, salaryPaymentsApi } from "../api/client";
 import { PaymentMethod, PayrollDetail, PayrollRow } from "../api/types";
 import { currentMonthKey, monthLabel } from "../utils/months";
 import { formatEGP } from "../utils/format";
@@ -42,6 +42,9 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
   const [deductionDate, setDeductionDate] = useState(new Date().toISOString().slice(0, 10));
   const [deductionAmount, setDeductionAmount] = useState("");
   const [deductionReason, setDeductionReason] = useState("");
+  const [allowanceDate, setAllowanceDate] = useState(new Date().toISOString().slice(0, 10));
+  const [allowanceAmount, setAllowanceAmount] = useState("");
+  const [allowanceFor, setAllowanceFor] = useState("");
   const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState<PaymentMethod>("cash");
@@ -128,6 +131,22 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
     onChanged();
   }
 
+  async function handleAddAllowance(e: FormEvent) {
+    e.preventDefault();
+    if (!allowanceAmount || !allowanceFor.trim()) return;
+    await employeeAllowancesApi.create({ employee_id: row.id, month, date: allowanceDate, amount: Number(allowanceAmount), note: allowanceFor.trim() });
+    setAllowanceAmount("");
+    setAllowanceFor("");
+    await refresh();
+    onChanged();
+  }
+
+  async function handleDeleteAllowance(id: number) {
+    await employeeAllowancesApi.remove(id);
+    await refresh();
+    onChanged();
+  }
+
   async function handleAddPayment(e: FormEvent) {
     e.preventDefault();
     if (!payAmount) return;
@@ -153,7 +172,7 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
   if (!detail) {
     return (
       <tr>
-        <td colSpan={9} className="px-4 py-4 text-sm text-slate-400">
+        <td colSpan={10} className="px-4 py-4 text-sm text-slate-400">
           جاري التحميل...
         </td>
       </tr>
@@ -162,7 +181,7 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
 
   return (
     <tr>
-      <td colSpan={9} className="bg-slate-50 px-4 py-5 rounded-xl">
+      <td colSpan={10} className="bg-slate-50 px-4 py-5 rounded-xl">
         <div className="bg-white rounded-card shadow-card p-5 max-w-2xl">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
             <div>
@@ -177,10 +196,14 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-4">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 mb-4">
             <div className="text-center bg-primary-light rounded-xl py-2.5">
               <div className="text-xs text-slate-500">المرتب من العمل</div>
-              <div className="font-bold text-slate-800">{formatEGP(detail.grossPay)}</div>
+              <div className="font-bold text-slate-800">{formatEGP(detail.grossPay - (detail.allowance ?? 0))}</div>
+            </div>
+            <div className="text-center bg-emerald-50 rounded-xl py-2.5">
+              <div className="text-xs text-slate-500">البدل</div>
+              <div className="font-bold text-emerald-600">{formatEGP((detail.allowance ?? 0) + detail.allowancesTotal)}</div>
             </div>
             <div className="text-center bg-rose-50 rounded-xl py-2.5">
               <div className="text-xs text-slate-500">السلف</div>
@@ -199,12 +222,6 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
               <div className="font-extrabold text-white">{formatEGP(detail.takenTotal)}</div>
             </div>
           </div>
-
-          {(detail.allowance ?? 0) > 0 && (
-            <div className="mb-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm text-slate-700">
-              المرتب ده منه بدل{detail.allowanceNote ? ` (${detail.allowanceNote})` : ""}: <b>{formatEGP(detail.allowance!)}</b>
-            </div>
-          )}
 
           <div className="flex items-center justify-between bg-slate-50 rounded-xl px-4 py-3 mb-4">
             <div>
@@ -473,6 +490,38 @@ function PayslipPanel({ row, month, onChanged }: { row: PayrollRow; month: strin
             </form>
           </div>
 
+          <div className="mt-4">
+            <div className="text-xs font-bold text-slate-500 mb-1.5">البدل</div>
+            {((detail.allowance ?? 0) > 0 || detail.allowances.length > 0) && (
+              <ul className="space-y-1 mb-2">
+                {(detail.allowance ?? 0) > 0 && (
+                  <li className="text-sm text-slate-600">
+                    بدل ثابت كل شهر — {formatEGP(detail.allowance!)} {detail.allowanceNote && <span className="text-slate-400">({detail.allowanceNote})</span>}
+                  </li>
+                )}
+                {detail.allowances.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between text-sm">
+                    <span className="text-slate-600">
+                      {a.date} — {formatEGP(a.amount)} <span className="text-slate-400">({a.note})</span>
+                    </span>
+                    <EditRowButton src="employee_allowances" withMethod={false} row={{ id: a.id, date: a.date, amount: a.amount, note: a.note }} onSaved={() => { refresh(); onChanged(); }} />
+                    <button onClick={() => handleDeleteAllowance(a.id)} className="no-print text-xs text-rose-500 hover:text-rose-700 font-semibold">
+                      حذف
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form onSubmit={handleAddAllowance} className="no-print flex flex-wrap items-end gap-2">
+              <input type="date" value={allowanceDate} onChange={(e) => setAllowanceDate(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+              <input type="number" min="0" step="any" placeholder="القيمة" value={allowanceAmount} onChange={(e) => setAllowanceAmount(e.target.value)} className="w-24 rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+              <input type="text" placeholder="بدل إيه؟ (مواصلات، سكن…)" value={allowanceFor} onChange={(e) => setAllowanceFor(e.target.value)} className="rounded-lg border border-slate-200 px-2 py-1.5 text-sm" />
+              <button type="submit" className="bg-primary text-white rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-primary-dark">
+                إضافة بدل
+              </button>
+            </form>
+          </div>
+
           <DriverAttendanceSheet employeeId={row.id} month={month} />
 
           <PrintSignoff />
@@ -542,6 +591,7 @@ export default function Salaries() {
                 <th className="text-start font-semibold py-2">نوع الأجر</th>
                 <th className="text-start font-semibold py-2">أيام العمل</th>
                 <th className="text-start font-semibold py-2">المرتب من العمل</th>
+                <th className="text-start font-semibold py-2">البدل</th>
                 <th className="text-start font-semibold py-2">السلف</th>
                 <th className="text-start font-semibold py-2">الحافز</th>
                 <th className="text-start font-semibold py-2">الخصم</th>
@@ -565,7 +615,10 @@ export default function Salaries() {
                     </td>
                     <td className="py-2.5 text-slate-500">{row.wage_type === "daily" ? "يومي" : "شهري"}</td>
                     <td className="py-2.5 text-slate-500">{row.days_worked ?? "—"}</td>
-                    <td className="py-2.5 text-slate-600">{formatEGP(row.gross_pay)}</td>
+                    <td className="py-2.5 text-slate-600">{formatEGP(row.gross_pay - (row.allowance ?? 0))}</td>
+                    <td className="py-2.5 text-emerald-600">
+                      {(row.allowance ?? 0) + row.allowances_total > 0 ? `+ ${formatEGP((row.allowance ?? 0) + row.allowances_total)}` : "—"}
+                    </td>
                     <td className="py-2.5 text-rose-500">
                       {row.advances_total > 0 ? `- ${formatEGP(row.advances_total)}` : "—"}
                     </td>
@@ -586,7 +639,7 @@ export default function Salaries() {
             </tbody>
             <tfoot className="no-print">
               <tr>
-                <td colSpan={7} className="pt-3 text-sm font-bold text-slate-700">
+                <td colSpan={8} className="pt-3 text-sm font-bold text-slate-700">
                   إجمالي صافي الرواتب
                 </td>
                 <td className="pt-3 text-sm font-bold text-primary-dark">{formatEGP(totalNet)}</td>

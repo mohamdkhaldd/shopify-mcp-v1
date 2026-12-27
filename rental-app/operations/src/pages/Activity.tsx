@@ -31,6 +31,8 @@ function describe(r: SyncActivityRow): string {
       return `مكافأة ${ref.employee_id ?? ""} ${money(d.amount)}`;
     case "employee_deductions":
       return `خصم ${ref.employee_id ?? ""} ${money(d.amount)}`;
+    case "employee_allowances":
+      return `بدل ${ref.employee_id ?? ""} ${money(d.amount)}`;
     case "salary_payments":
       return `دفعة مرتب ${ref.employee_id ?? ""} ${money(d.amount)}`;
     case "employee_rate_history":

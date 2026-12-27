@@ -137,13 +137,14 @@ module.exports = function register(db, ipcMain, shared) {
     tax_payments: { method: "method" },
     obligation_payments: { method: "method" },
     employee_deductions: { method: null },
+    employee_allowances: { method: null },
     hassan_gold: { method: "method" },
     store_purchases: { method: "method" },
     temp_partner_payments: { method: "method" },
     hassan_transfers: { method: "method" },
   };
   // البيان بيتعدّل مع الحركة لو اتبعت (اسم العمود في كل جدول)
-  const NOTE_COLUMN = { employee_deductions: "reason", treasury_transfers: null, transfer_fees: null, treasury_adjustments: "note" };
+  const NOTE_COLUMN = { employee_deductions: "reason", employee_allowances: "note", treasury_transfers: null, transfer_fees: null, treasury_adjustments: "note" };
   ipcMain.handle("treasury:movementUpdate", (_e, { src, src_id, date, amount, account, note, expenseTotal }) => {
     const cfg = MOVEMENT_COLUMNS[src];
     if (!cfg) throw new Error("الحركة دي مينفعش تتعدّل من هنا");

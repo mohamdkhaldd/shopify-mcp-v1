@@ -28,6 +28,7 @@ module.exports = function register(db, ipcMain, shared) {
       db.prepare("DELETE FROM employee_advances").run();
       db.prepare("DELETE FROM employee_bonuses").run();
       db.prepare("DELETE FROM employee_deductions").run();
+      db.prepare("DELETE FROM employee_allowances").run();
       db.prepare("DELETE FROM salary_payments").run();
       db.prepare("DELETE FROM hassan_ledger").run();
       db.prepare("DELETE FROM hassan_treasury_expenses").run();

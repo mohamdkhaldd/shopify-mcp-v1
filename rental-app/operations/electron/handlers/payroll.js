@@ -30,6 +30,10 @@ module.exports = function register(db, ipcMain, shared) {
       .prepare("SELECT * FROM employee_deductions WHERE employee_id = ? AND month = ? ORDER BY date")
       .all(employee_id, month);
     const deductionsTotal = deductions.reduce((sum, d) => sum + d.amount, 0);
+    const allowances = db
+      .prepare("SELECT * FROM employee_allowances WHERE employee_id = ? AND month = ? ORDER BY date, id")
+      .all(employee_id, month);
+    const allowancesTotal = allowances.reduce((sum, a) => sum + a.amount, 0);
     const payments = db
       .prepare("SELECT * FROM salary_payments WHERE employee_id = ? AND month = ? ORDER BY date")
       .all(employee_id, month);
@@ -60,13 +64,15 @@ module.exports = function register(db, ipcMain, shared) {
           day_value: dailyRate,
         }));
       }
-      const netPay = grossPay - advancesTotal - deductionsTotal;
+      const netPay = grossPay + allowancesTotal - advancesTotal - deductionsTotal;
       return {
         employee,
         days,
         advances,
         bonuses,
         deductions,
+        allowances,
+        allowancesTotal,
         payments,
         grossPay,
         allowance,
@@ -99,7 +105,7 @@ module.exports = function register(db, ipcMain, shared) {
     }));
     const allowance = days.length ? state.allowance : 0;
     const grossPay = days.reduce((sum, d) => sum + d.day_value, allowance);
-    const netPay = grossPay - advancesTotal - deductionsTotal;
+    const netPay = grossPay + allowancesTotal - advancesTotal - deductionsTotal;
 
     return {
       employee,
@@ -107,6 +113,8 @@ module.exports = function register(db, ipcMain, shared) {
       advances,
       bonuses,
       deductions,
+      allowances,
+      allowancesTotal,
       payments,
       grossPay,
       allowance,
