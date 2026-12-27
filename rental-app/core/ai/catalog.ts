@@ -29,8 +29,8 @@ export const WRITE_CATALOG: Record<string, string> = {
   supplierPayment: "فلوس اديناها لصاحب معدة: {supplierId, contractId?, date, amountPt, note?, forMonth?, account?}",
   supplierDeduction: "حاجة دفعناها عن صاحب المعدة وتتخصم منه: {supplierId, contractId?, date, amountPt, note, account?}",
   // السواقين
-  createDriver: 'سواق جديد: {name, phone?, supplierId, equipmentId?, payKind:"month"|"day", ratePt, overtimeRatePt?, startDate?}',
-  updateDriver: "تعديل سواق: {id, name, phone?, supplierId, equipmentId?, payKind, ratePt, overtimeRatePt?, startDate?}",
+  createDriver: 'سواق جديد: {name, phone?, supplierId, equipmentId?, payKind:"month"|"day", ratePt, overtimeRatePt?, startDate?, allowances?:[{name, amountPt, from?:"YYYY-MM"}] (البدلات الشغالة كلها)}',
+  updateDriver: 'تعديل سواق: {id, name, phone?, supplierId, equipmentId?, payKind, ratePt, overtimeRatePt?, startDate?, allowances?:[{name, amountPt, from?:"YYYY-MM"}] (البدلات الشغالة كلها؛ سيبها خالص لو مش بتتغير)}',
   driverPayment: "فلوس لسواق (بتتخصم من صاحب المعدة): {driverId, date, amountPt, note?, account?}",
   // الشركات
   createClient: 'شركة / مقاول باطن جديد: {kind:"company"|"individual", name, phone?, taxId?}',

@@ -20,6 +20,50 @@ export interface DriverInput {
   /** سعر ساعة الأوفر (فاضي = اليومية ÷ ٨، أو المرتب ÷ ٣٠ ÷ ٨) */
   overtimeRatePt?: number | null;
   startDate?: string;
+  /** البدلات الشغالة دلوقتي (مواصلات، سكن…). من غيرها خالص = سيبها زي ما هي */
+  allowances?: AllowanceInput[];
+}
+
+/** بدل شهري فوق المرتب. `from` أول شهر بيتحسب فيه (فاضي = الشهر ده) */
+export interface AllowanceInput {
+  name: string;
+  amountPt: number;
+  from?: string;
+}
+
+/** زي اللي متخزن: `to` آخر شهر اتحسب فيه البدل (لو اتشال أو اتغير) */
+export type Allowance = { name: string; amountPt: number; from: string; to?: string };
+
+const allowancesOf = (d: { allowances?: string | null }): Allowance[] => (d.allowances ? (JSON.parse(d.allowances) as Allowance[]) : []);
+
+const prevMonth = (m: string) => {
+  const [y, n] = m.split("-").map(Number);
+  return n === 1 ? `${y - 1}-12` : `${y}-${String(n - 1).padStart(2, "0")}`;
+};
+
+/**
+ * البدلات الجديدة فوق القديمة من غير ما الشهور اللي فاتت تتغير: اللي اتشال أو
+ * مبلغه اتغير بيقف عند الشهر اللي قبل ده، والجديد بيبتدي من شهره.
+ */
+function mergeAllowances(old: Allowance[], next: AllowanceInput[], now: string, newFrom: string): Allowance[] {
+  const out = old.filter((a) => a.to);
+  const active = old.filter((a) => !a.to);
+  const stop = (a: Allowance, at: string) => {
+    if (a.from < at) out.push({ ...a, to: prevMonth(at) });
+  };
+  for (const n of next) {
+    const name = n.name.trim();
+    const i = active.findIndex((a) => a.name === name);
+    const [was] = i >= 0 ? active.splice(i, 1) : [undefined];
+    if (was && was.amountPt === n.amountPt) out.push({ ...was, from: n.from || was.from });
+    else if (was) {
+      const from = n.from && n.from !== was.from ? n.from : now;
+      stop(was, from);
+      out.push({ name, amountPt: n.amountPt, from });
+    } else out.push({ name, amountPt: n.amountPt, from: n.from || newFrom });
+  }
+  for (const a of active) stop(a, now);
+  return out;
 }
 
 type DriverRow = {
@@ -32,6 +76,7 @@ type DriverRow = {
   rate_pt: number | null;
   overtime_rate_pt: number | null;
   start_date: string;
+  allowances: string | null;
 };
 
 function check(db: Db, v: DriverInput) {
@@ -45,18 +90,35 @@ function check(db: Db, v: DriverInput) {
   if (v.payKind !== "month" && v.payKind !== "day") throw new UserError("اختار شهري ولا يومية");
   if (!v.ratePt || !(Number.isSafeInteger(v.ratePt) && v.ratePt > 0)) throw new UserError(v.payKind === "month" ? "اكتب مرتب السواق في الشهر" : "اكتب يومية السواق");
   if (v.overtimeRatePt != null && !(Number.isSafeInteger(v.overtimeRatePt) && v.overtimeRatePt >= 0)) throw new UserError("سعر ساعة الأوفر مش صحيح");
+  const names = new Set<string>();
+  for (const a of v.allowances ?? []) {
+    const name = a.name?.trim();
+    if (!name) throw new UserError("اكتب البدل ده بدل إيه (مواصلات، سكن…)");
+    if (names.has(name)) throw new UserError(`بدل ${name} مكتوب مرتين`);
+    names.add(name);
+    if (!(Number.isSafeInteger(a.amountPt) && a.amountPt > 0)) throw new UserError(`اكتب مبلغ بدل ${name}`);
+    if (a.from && !/^\d{4}-(0[1-9]|1[0-2])$/.test(a.from)) throw new UserError("شهر البدل مش صحيح");
+  }
 }
 
 export function createDriver(db: Db, v: DriverInput) {
   check(db, v);
+  const start = v.startDate || today();
+  const allowances = mergeAllowances([], v.allowances ?? [], monthOf(today()), monthOf(start));
   const r = db
-    .prepare("INSERT INTO drivers (name, phone, supplier_id, equipment_id, paid_by, pay_kind, rate_pt, overtime_rate_pt, start_date) VALUES (?, ?, ?, ?, 'us', ?, ?, ?, ?)")
-    .run(v.name.trim(), v.phone?.trim() || null, v.supplierId, v.equipmentId ?? null, v.payKind, v.ratePt, v.overtimeRatePt ?? null, v.startDate || today());
+    .prepare("INSERT INTO drivers (name, phone, supplier_id, equipment_id, paid_by, pay_kind, rate_pt, overtime_rate_pt, start_date, allowances) VALUES (?, ?, ?, ?, 'us', ?, ?, ?, ?, ?)")
+    .run(v.name.trim(), v.phone?.trim() || null, v.supplierId, v.equipmentId ?? null, v.payKind, v.ratePt, v.overtimeRatePt ?? null, start, allowances.length ? JSON.stringify(allowances) : null);
   return Number(r.lastInsertRowid);
 }
 
 export function updateDriver(db: Db, id: number, v: DriverInput) {
   check(db, v);
+  if (v.allowances) {
+    const d = driverOf(db, id);
+    const now = monthOf(today());
+    const list = mergeAllowances(allowancesOf(d), v.allowances, now, now);
+    db.prepare("UPDATE drivers SET allowances = ? WHERE id = ?").run(list.length ? JSON.stringify(list) : null, id);
+  }
   const r = db
     .prepare("UPDATE drivers SET name = ?, phone = ?, supplier_id = ?, equipment_id = ?, paid_by = 'us', pay_kind = ?, rate_pt = ?, overtime_rate_pt = ?, start_date = COALESCE(?, start_date) WHERE id = ? AND deleted_at IS NULL")
     .run(v.name.trim(), v.phone?.trim() || null, v.supplierId, v.equipmentId ?? null, v.payKind, v.ratePt, v.overtimeRatePt ?? null, v.startDate || null, id);
@@ -103,14 +165,17 @@ function workOf(db: Db, equipmentId: number | null, month: string) {
 /** سعر ساعة الأوفر: المكتوب، أو اليومية ÷ ٨ (المرتب الشهري ÷ ٣٠ ÷ ٨) */
 const overtimeRate = (d: DriverRow) => d.overtime_rate_pt ?? Math.round((d.rate_pt ?? 0) / (d.pay_kind === "month" ? 240 : 8));
 
-/** مرتب السواق عن الشهر ده: المرتب (أو اليومية × الأيام) + الأوفر. */
+/** مستحق السواق عن الشهر ده: المرتب (أو اليومية × الأيام) + الأوفر + البدلات. */
 function earnedIn(db: Db, d: DriverRow, month: string) {
   const w = workOf(db, d.equipment_id, month);
   const rate = overtimeRate(d);
-  if (!d.rate_pt || month < monthOf(d.start_date)) return { ...w, overtimeRatePt: rate, basePt: 0, overtimePt: 0, earnedPt: 0 };
+  if (!d.rate_pt || month < monthOf(d.start_date)) return { ...w, overtimeRatePt: rate, basePt: 0, overtimePt: 0, allowances: [] as Allowance[], earnedPt: 0 };
   const basePt = d.pay_kind === "month" ? d.rate_pt : w.days * d.rate_pt;
   const overtimePt = Math.round((w.overtimeMilli * rate) / 1000);
-  return { ...w, overtimeRatePt: rate, basePt, overtimePt, earnedPt: basePt + overtimePt };
+  // البدل مبلغ ثابت في الشهر (مش بعدد الأيام)
+  const allowances = allowancesOf(d).filter((a) => a.from <= month && (!a.to || month <= a.to));
+  const earnedPt = basePt + overtimePt + allowances.reduce((s, a) => s + a.amountPt, 0);
+  return { ...w, overtimeRatePt: rate, basePt, overtimePt, allowances, earnedPt };
 }
 
 type PayRow = { id: number; driver_id: number; date: string; amount_pt: number; note: string | null; deleted_at: string | null; reversal_of: number | null };
@@ -153,6 +218,10 @@ export function driversView(db: Db, month = monthOf(today()), driverId?: number)
       basePt: now.basePt,
       overtimePt: now.overtimePt,
       earnedPt: now.earnedPt,
+      /** بدلات الشهر المعروض */
+      allowances: now.allowances,
+      /** البدلات الشغالة دلوقتي (اللي بتتعدل من «تعديل») */
+      allowancesNow: allowancesOf(d).filter((a) => !a.to),
       paidPt,
       /** لسه ليه عندنا: كل اللي استحقه − كل اللي خده */
       remainingPt: totalEarnedPt - totalPaidPt,
