@@ -424,6 +424,16 @@ tr.group-head, tr.group-head + tr, tr[style*="background"], td[style*="backgroun
   text-align: center;
   vertical-align: middle;
 }
+/* كل حاجة في نص الخانة: الاسم والموقع والبيان والأرقام */
+.serki-table tbody td {
+  text-align: center;
+  vertical-align: middle;
+}
+.serki-table tbody input,
+.serki-table tbody select {
+  text-align: center;
+  text-align-last: center;
+}
 /* من غير أسهم في خانات الأرقام — عشان الخانة تفضل صغيرة والرقم باين */
 .serki-table input[type="number"] {
   -moz-appearance: textfield;

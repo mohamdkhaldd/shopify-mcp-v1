@@ -1029,7 +1029,7 @@ export default function DailyLogTable({
                       </button>
                     )}
                     {row.is_day_off && (
-                      <span className="print-only">{row.is_paid_leave ? "مشتغلش (مدفوعة)" : "مشتغلش"}</span>
+                      <span className="print-only ms-1.5">{row.is_paid_leave ? "مشتغلش (مدفوعة)" : "مشتغلش"}</span>
                     )}
                     {mode === "hours" && row.is_day_off && role === "driver" && (
                       <button
@@ -1193,7 +1193,7 @@ export default function DailyLogTable({
                       <td className="py-0.5">
                         <input
                           type="text"
-                          placeholder="لو مشتغلش، ليه؟"
+                          placeholder={row.is_day_off ? "مشتغلش — السبب؟" : ""}
                           value={row.note}
                           onChange={(e) => updateRow(date, { note: e.target.value })}
                           onBlur={() => saveRow(date)}

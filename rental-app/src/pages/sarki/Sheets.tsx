@@ -69,7 +69,7 @@ export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki
   };
 
   return (
-    <table className="tbl [&_td]:px-2 [&_th]:px-2">
+    <table className="tbl sarki-tbl [&_td]:px-2 [&_th]:px-2">
       <thead>
         {HEAD}
       </thead>
@@ -83,7 +83,7 @@ export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki
             <tr key={d.date} className={off ? "[&>td]:bg-out-soft" : r ? "" : "[&>td]:bg-surface-2/50"}>
               <DayCell d={d} onToggleOff={() => save(d.date, { isDayOff: !off })} />
               <td>
-                <Cell ariaLabel="الموقع" className="w-[150px]" value={r?.site_name ?? ""} disabled={off} onCommit={(x) => save(d.date, { siteName: x.trim() || null })} />
+                <Cell ariaLabel="الموقع" className="w-[210px]" value={r?.site_name ?? ""} disabled={off} onCommit={(x) => save(d.date, { siteName: x.trim() || null })} />
               </td>
               <td className="n">
                 <Cell ariaLabel="الساعات الفعلية" value={milliToHours(r?.actual_hours_milli)} disabled={off} onCommit={(x) => parse(() => hoursToMilli(x), (m) => save(d.date, { actualHoursMilli: m }))} />
@@ -142,7 +142,7 @@ export function ClientSheet({ v, onSaved, onError, onDeleteDay }: { v: OpenSarki
 export function SupplierSheet({ v, onSaved, onError }: { v: OpenSarki; onSaved: () => void; onError: (m: string) => void }) {
   const c = v.contract;
   return (
-    <table className="tbl [&_td]:px-2 [&_th]:px-2">
+    <table className="tbl sarki-tbl [&_td]:px-2 [&_th]:px-2">
       <thead>
         {HEAD}
       </thead>
@@ -156,7 +156,7 @@ export function SupplierSheet({ v, onSaved, onError }: { v: OpenSarki; onSaved: 
           return (
             <tr key={d.date} className={off ? "[&>td]:bg-out-soft" : r ? "" : "[&>td]:bg-surface-2/50"}>
               <DayCell d={d} readOnly />
-              <td className="text-muted">{off ? "مشتغلش" : r?.site_name ?? ""}</td>
+              <td className="text-muted">{off ? "" : r?.site_name ?? ""}</td>
               <td className="n text-muted">{milliToHours(r?.actual_hours_milli)}</td>
               <td className="n text-muted">{hasOt ? milliToHours(d.overtimeMilli) : ""}</td>
               <td className="n">
@@ -195,7 +195,7 @@ export function SupplierSheet({ v, onSaved, onError }: { v: OpenSarki; onSaved: 
                   />
                 ) : null}
               </td>
-              <td className="text-muted">{r?.note ?? ""}</td>
+              <td className="text-muted">{r?.note || (off ? "مشتغلش" : "")}</td>
               <td className="n font-bold">{r && !off ? pounds(d.totalPt) : "—"}</td>
             </tr>
           );

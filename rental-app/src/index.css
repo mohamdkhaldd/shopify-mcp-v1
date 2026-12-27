@@ -93,6 +93,15 @@ body {
 .tbl .n {
   @apply text-end num;
 }
+/* السركي: كل حاجة في نص الخانة */
+.tbl.sarki-tbl th,
+.tbl.sarki-tbl tbody td {
+  text-align: center;
+  vertical-align: middle;
+}
+.tbl.sarki-tbl tbody input {
+  text-align: center;
+}
 
 :focus-visible {
   outline: 2px solid rgb(var(--amber));

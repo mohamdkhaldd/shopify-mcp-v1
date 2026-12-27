@@ -41,7 +41,7 @@ export default function PartySheetView({ sheet, partyLabel, signLabel }: { sheet
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="tbl [&_td]:px-2 [&_th]:px-2">
+        <table className="tbl sarki-tbl [&_td]:px-2 [&_th]:px-2">
           <thead>
             <tr>
               <th>اليوم</th>
@@ -69,7 +69,6 @@ export default function PartySheetView({ sheet, partyLabel, signLabel }: { sheet
                 <tr key={d.date} className={d.isDayOff ? "text-muted" : ""}>
                   <td>
                     {d.date.slice(8)} <span className="text-xs text-muted">({WEEKDAYS[new Date(d.date + "T00:00:00Z").getUTCDay()]})</span>
-                    {d.isDayOff && " مشتغلش"}
                   </td>
                   <td>{d.siteName ?? ""}</td>
                   <td className="n">{milliToHours(d.actualHoursMilli)}</td>
@@ -77,7 +76,7 @@ export default function PartySheetView({ sheet, partyLabel, signLabel }: { sheet
                   <td className="n">{otRate != null ? pounds(otRate) : ""}</td>
                   <td className="n">{d.isDayOff ? "" : milliToHours(d.baseHoursMilli)}</td>
                   <td className="n">{d.dayRatePt != null ? pounds(d.dayRatePt) : ""}</td>
-                  <td>{d.note ?? ""}</td>
+                  <td>{d.note || (d.isDayOff ? "مشتغلش" : "")}</td>
                   <td className="n font-bold">{d.isDayOff ? "" : pounds(d.totalPt)}</td>
                 </tr>
               );
