@@ -268,9 +268,12 @@ export default function DailyLogTable({
   }
 
   // «من – إلى»: الساعات والأوفر بيتحسبوا لوحدهم، وبيتحفظ اليوم على طول
-  function handleTimeCommit(date: string, field: "start_time" | "end_time", value: string) {
-    const row = { ...(rows[date] ?? emptyRow()), [field]: value };
-    const end_time = fixEnd(row.start_time, row.end_time);
+  function handleTimeCommit(date: string, field: "start_time" | "end_time", value: string, exact: boolean) {
+    const before = rows[date] ?? emptyRow();
+    const row = { ...before, [field]: value };
+    // «إلى» بتتظبط لوحدها وقت ما تتكتب (أو لو اتكتبت قبل «من») — واللي اتحدد ص/م بيفضل زي ما هو
+    const guess = field === "end_time" ? !exact : !before.start_time;
+    const end_time = guess ? fixEnd(row.start_time, row.end_time) : row.end_time;
     const times = { start_time: row.start_time, end_time };
     const hours = workHours(row.start_time, end_time, row.lunch);
     const patch = hours == null ? times : { ...times, actual_hours: String(hours), overtime_hours: overtimeFromHours(String(hours), row.base_hours) };
@@ -496,7 +499,7 @@ export default function DailyLogTable({
       // في شيت السركي الساعات ثابتة جاية من المقاول — التعبئة السريعة هنا
       // بتحدد بس الاسم والسعر، ومسيبتش الساعات المتزامنة زي ما هي.
       const preserveHours = role !== MASTER_ROLE;
-      const end = fixEnd(bulkStart, bulkEnd);
+      const end = bulkEnd;
       const bulkTimes = !preserveHours && workHours(bulkStart, end, false) != null;
       await dailyLogsApi.upsert({
         equipment_id: equipmentId,
@@ -847,11 +850,18 @@ export default function DailyLogTable({
               <>
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">من (اختياري)</label>
-                  <TimeBox label="من" value={bulkStart} onCommit={setBulkStart} />
+                  <TimeBox
+                    label="من"
+                    value={bulkStart}
+                    onCommit={(value) => {
+                      setBulkStart(value);
+                      if (!bulkStart) setBulkEnd(fixEnd(value, bulkEnd));
+                    }}
+                  />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-400 mb-1">إلى</label>
-                  <TimeBox label="إلى" value={bulkEnd} start={bulkStart} onCommit={setBulkEnd} />
+                  <TimeBox label="إلى" value={bulkEnd} start={bulkStart} onCommit={(value, exact) => setBulkEnd(exact ? value : fixEnd(bulkStart, value))} />
                 </div>
               </>
             )}
@@ -1113,7 +1123,7 @@ export default function DailyLogTable({
                             label={field === "start_time" ? "من" : "إلى"}
                             value={row[field]}
                             start={field === "end_time" ? row.start_time : undefined}
-                            onCommit={(value) => handleTimeCommit(date, field, value)}
+                            onCommit={(value, exact) => handleTimeCommit(date, field, value, exact)}
                             disabled={role !== MASTER_ROLE || row.is_day_off}
                             title={role !== MASTER_ROLE ? "المواعيد بتتسجل من شيت المقاول" : undefined}
                           />
